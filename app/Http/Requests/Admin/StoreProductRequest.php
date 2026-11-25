@@ -47,7 +47,8 @@ class StoreProductRequest extends FormRequest
             'variant' => ['required', 'string', 'max:100'],
             'imei' => ['required', 'string', 'digits_between:14,16', Rule::unique('products', 'imei')],
             'cost_price' => ['required', 'numeric', 'min:0', 'max:9999999999'],
-            'selling_price' => ['required', 'numeric', 'min:0', 'max:9999999999', 'gte:cost_price'],
+            'price_min' => ['required', 'numeric', 'min:0', 'max:9999999999', 'gte:cost_price'],
+            'price_max' => ['required', 'numeric', 'min:0', 'max:9999999999', 'gte:price_min'],
             'battery_health' => ['nullable', 'integer', 'between:0,100'],
             'icloud_status' => ['nullable', 'string', 'max:100'],
             'region' => ['nullable', 'string', 'max:100'],
@@ -108,7 +109,8 @@ class StoreProductRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'selling_price.gte' => 'Harga jual tidak boleh lebih rendah dari harga modal.',
+            'price_min.gte' => 'Harga terendah tidak boleh di bawah harga modal.',
+            'price_max.gte' => 'Harga tertinggi tidak boleh di bawah harga terendah.',
             ...$this->photoMessages(),
         ];
     }

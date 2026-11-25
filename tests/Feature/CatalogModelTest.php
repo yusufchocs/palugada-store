@@ -1,11 +1,8 @@
 <?php
 
-use App\Enums\OrderStatus;
-use App\Enums\OrderType;
 use App\Enums\UnitStatus;
 use App\Models\Admin;
 use App\Models\Brand;
-use App\Models\Order;
 use App\Models\Product;
 use Database\Seeders\AdminSeeder;
 use Database\Seeders\BrandSeeder;
@@ -22,7 +19,8 @@ it('casts product attributes to their domain types', function () {
     $product = Product::factory()->create([
         'images' => ['products/demo/1.webp', 'products/demo/2.webp'],
         'cost_price' => 3_000_000,
-        'selling_price' => 3_750_000,
+        'price_min' => 3_750_000,
+        'price_max' => 4_000_000,
     ]);
 
     $product->refresh();
@@ -31,7 +29,8 @@ it('casts product attributes to their domain types', function () {
         ->and($product->images)->toBe(['products/demo/1.webp', 'products/demo/2.webp'])
         ->and($product->qc_passed)->toBeTrue()
         ->and($product->warranty_days)->toBe(30)
-        ->and($product->gross_profit)->toBe('750000.00');
+        ->and($product->price_min)->toBe('3750000.00')
+        ->and($product->price_max)->toBe('4000000.00');
 });
 
 it('resolves product and brand route bindings by slug', function () {
@@ -49,46 +48,6 @@ it('scopes the catalog to available and featured units', function () {
 
     expect(Product::available()->count())->toBe(2)
         ->and(Product::available()->featured()->pluck('id')->all())->toBe([$featured->id]);
-});
-
-it('relates an order to its unit, customer and verifying admin', function () {
-    $order = Order::factory()->completed()->create();
-
-    expect($order->product)->toBeInstanceOf(Product::class)
-        ->and($order->user->exists)->toBeTrue()
-        ->and($order->verifiedByAdmin)->toBeInstanceOf(Admin::class)
-        ->and($order->product->orders->pluck('id')->all())->toBe([$order->id])
-        ->and($order->verifiedByAdmin->verifiedOrders->pluck('id')->all())->toBe([$order->id]);
-});
-
-it('casts order enums, address and warranty dates', function () {
-    $order = Order::factory()->shipping()->completed()->create();
-
-    $order->refresh();
-
-    expect($order->order_type)->toBe(OrderType::Shipping)
-        ->and($order->order_type->requiresShippingAddress())->toBeTrue()
-        ->and($order->status)->toBe(OrderStatus::Completed)
-        ->and($order->shipping_address)->toHaveKey('recipient_name')
-        ->and($order->warranty_valid_until->toDateString())->toBe(now()->addDays(30)->toDateString())
-        ->and($order->isUnderWarranty())->toBeTrue();
-});
-
-it('scopes orders by their hold on a unit', function () {
-    $unpaid = Order::factory()->create();
-    $booked = Order::factory()->paidBooked()->create();
-    Order::factory()->expired()->create();
-
-    expect(Order::holdingUnit()->pluck('id')->sort()->values()->all())
-        ->toBe(collect([$unpaid->id, $booked->id])->sort()->values()->all())
-        ->and(Order::awaitingFulfillment()->pluck('id')->all())->toBe([$booked->id])
-        ->and(Order::holdExpired()->count())->toBe(0);
-});
-
-it('flags unpaid orders whose midtrans hold has elapsed', function () {
-    Order::factory()->create(['created_at' => now()->subMinutes(20)]);
-
-    expect(Order::holdExpired()->count())->toBe(1);
 });
 
 it('seeds an admin, the brand list and featured units idempotently', function () {

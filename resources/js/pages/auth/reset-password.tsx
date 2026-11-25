@@ -57,7 +57,7 @@ export default function ResetPassword({
 
                         <button
                             type="submit"
-                            className="mt-2 rounded-full bg-primary px-4 py-2.5 text-sm font-bold text-white transition hover:bg-primary-hover disabled:opacity-60"
+                            className="mt-2 h-12 rounded-full bg-primary px-4 text-base font-semibold text-white transition hover:bg-primary-hover disabled:opacity-60"
                         >
                             {processing ? 'Menyimpan...' : 'Simpan Password'}
                         </button>

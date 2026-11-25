@@ -22,11 +22,11 @@ export default function TextField({
                 name={name}
                 aria-invalid={Boolean(error)}
                 aria-describedby={error ? `${name}-error` : undefined}
-                className="rounded-[12px] border border-border-input bg-white px-3 py-2.5 text-sm text-ink outline-none focus:border-primary"
+                className="rounded-[12px] border border-border-input bg-white px-3 py-2.5 text-sm text-ink outline-none focus:border-primary aria-invalid:border-danger"
                 {...props}
             />
             {error && (
-                <p id={`${name}-error`} className="text-sm text-red-600">
+                <p id={`${name}-error`} className="text-sm text-danger">
                     {error}
                 </p>
             )}

@@ -13,14 +13,6 @@ use Illuminate\Validation\ValidationException;
 class LoginRequest extends FormRequest
 {
     /**
-     * Guards tried in order. Store administrators share this login page with
-     * customers, so an email is matched against the admin accounts first.
-     *
-     * @var list<string>
-     */
-    private const GUARDS = ['admin', 'web'];
-
-    /**
      * Attempts allowed per throttle key before the login is locked.
      */
     private const MAX_ATTEMPTS = 5;
@@ -45,12 +37,11 @@ class LoginRequest extends FormRequest
     }
 
     /**
-     * Attempt to authenticate the request's credentials and return the guard
-     * that accepted them.
+     * Sign the store administrator in with the request's credentials.
      *
      * @throws ValidationException
      */
-    public function authenticate(): string
+    public function authenticate(): void
     {
         $this->ensureIsNotRateLimited();
 
@@ -59,19 +50,15 @@ class LoginRequest extends FormRequest
             'password' => (string) $this->string('password'),
         ];
 
-        foreach (self::GUARDS as $guard) {
-            if (Auth::guard($guard)->attempt($credentials, $this->boolean('remember'))) {
-                RateLimiter::clear($this->throttleKey());
+        if (! Auth::guard('admin')->attempt($credentials, $this->boolean('remember'))) {
+            RateLimiter::hit($this->throttleKey(), self::DECAY_SECONDS);
 
-                return $guard;
-            }
+            throw ValidationException::withMessages([
+                'email' => __('auth.failed'),
+            ]);
         }
 
-        RateLimiter::hit($this->throttleKey(), self::DECAY_SECONDS);
-
-        throw ValidationException::withMessages([
-            'email' => __('auth.failed'),
-        ]);
+        RateLimiter::clear($this->throttleKey());
     }
 
     /**

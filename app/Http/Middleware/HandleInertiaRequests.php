@@ -38,8 +38,8 @@ class HandleInertiaRequests extends Middleware
         return [
             ...parent::share($request),
             'name' => config('app.name'),
+            'store' => config('palugada.store'),
             'auth' => [
-                'user' => $request->user(),
                 'admin' => $request->user('admin'),
             ],
             'flash' => [

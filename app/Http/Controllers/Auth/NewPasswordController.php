@@ -5,8 +5,6 @@ namespace App\Http\Controllers\Auth;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\ResetPasswordRequest;
 use App\Models\Admin;
-use App\Models\User;
-use App\Support\PasswordBrokerResolver;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -40,9 +38,9 @@ class NewPasswordController extends Controller
         /** @var array{token: string, email: string, password: string} $credentials */
         $credentials = $request->safe()->only(['token', 'email', 'password']);
 
-        $status = PasswordBrokerResolver::forEmail($credentials['email'])->reset(
+        $status = Password::broker('admins')->reset(
             $credentials,
-            function (User|Admin $account, string $password): void {
+            function (Admin $account, string $password): void {
                 $account->forceFill([
                     'password' => $password,
                     'remember_token' => Str::random(60),

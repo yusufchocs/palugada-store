@@ -2,16 +2,15 @@ import { store } from '@/actions/App/Http/Controllers/Auth/AuthenticatedSessionC
 import { create as forgotPassword } from '@/actions/App/Http/Controllers/Auth/PasswordResetLinkController';
 import TextField from '@/components/text-field';
 import AuthLayout from '@/layouts/auth-layout';
-import { register } from '@/routes';
 import { Form, Head, Link } from '@inertiajs/react';
 
 export default function Login() {
     return (
         <AuthLayout
-            title="Masuk"
-            description="Masuk untuk booking unit pilihan Anda."
+            title="Masuk Admin"
+            description="Khusus pengelola toko PaluGada."
         >
-            <Head title="Masuk" />
+            <Head title="Masuk Admin" />
 
             <Form
                 {...store.form.post()}
@@ -59,20 +58,10 @@ export default function Login() {
 
                         <button
                             type="submit"
-                            className="mt-2 rounded-full bg-primary px-4 py-2.5 text-sm font-bold text-white transition hover:bg-primary-hover disabled:opacity-60"
+                            className="mt-2 h-12 rounded-full bg-primary px-4 text-base font-semibold text-white transition hover:bg-primary-hover disabled:opacity-60"
                         >
                             {processing ? 'Memproses...' : 'Masuk'}
                         </button>
-
-                        <p className="text-center text-sm text-muted">
-                            Belum punya akun?{' '}
-                            <Link
-                                href={register.url()}
-                                className="font-semibold text-primary hover:text-primary-hover"
-                            >
-                                Daftar
-                            </Link>
-                        </p>
                     </div>
                 )}
             </Form>

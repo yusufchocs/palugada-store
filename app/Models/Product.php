@@ -12,7 +12,6 @@ use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
@@ -29,7 +28,8 @@ use Illuminate\Support\Str;
  * @property string $variant
  * @property string $imei
  * @property numeric-string $cost_price
- * @property numeric-string $selling_price
+ * @property numeric-string $price_min
+ * @property numeric-string $price_max
  * @property int|null $battery_health
  * @property string $icloud_status
  * @property string $region
@@ -58,7 +58,8 @@ use Illuminate\Support\Str;
     'variant',
     'imei',
     'cost_price',
-    'selling_price',
+    'price_min',
+    'price_max',
     'battery_health',
     'icloud_status',
     'region',
@@ -144,7 +145,8 @@ class Product extends Model
             'qc_passed' => 'boolean',
             'warranty_days' => 'integer',
             'cost_price' => 'decimal:2',
-            'selling_price' => 'decimal:2',
+            'price_min' => 'decimal:2',
+            'price_max' => 'decimal:2',
             'is_featured' => 'boolean',
             'is_hidden' => 'boolean',
             'gallery_images' => 'array',
@@ -168,14 +170,6 @@ class Product extends Model
     public function createdByAdmin(): BelongsTo
     {
         return $this->belongsTo(Admin::class, 'created_by_admin');
-    }
-
-    /**
-     * @return HasMany<Order, $this>
-     */
-    public function orders(): HasMany
-    {
-        return $this->hasMany(Order::class);
     }
 
     /**
@@ -423,16 +417,6 @@ class Product extends Model
     public static function slugFor(string $name, string $variant, string $imei): string
     {
         return Str::slug(implode(' ', [$name, $variant, Str::substr($imei, -4)]));
-    }
-
-    /**
-     * Gross profit this unit yields at its display price.
-     *
-     * @return Attribute<numeric-string, never>
-     */
-    protected function grossProfit(): Attribute
-    {
-        return Attribute::get(fn (): string => bcsub($this->selling_price, $this->cost_price, 2));
     }
 
     /**

@@ -1,9 +1,11 @@
 import { destroy } from '@/actions/App/Http/Controllers/Admin/Auth/AuthenticatedSessionController';
 import dashboard from '@/actions/App/Http/Controllers/Admin/DashboardController';
-import { index as ordersIndex } from '@/actions/App/Http/Controllers/Admin/OrderController';
 import { index as productsIndex } from '@/actions/App/Http/Controllers/Admin/ProductController';
 import home from '@/actions/App/Http/Controllers/HomeController';
-import logoMark from '@/images/logo-mark.jpg';
+import { button } from '@/components/button-styles';
+import Icon, { type IconName } from '@/components/icon';
+import Notice from '@/components/notice';
+import logo from '@/images/design/logo.jpg';
 import { Form, Link, usePage } from '@inertiajs/react';
 import type { PropsWithChildren, ReactNode } from 'react';
 
@@ -22,80 +24,80 @@ export default function AdminLayout({
     const flash = page.props.flash?.status ?? null;
     const currentUrl = page.url;
 
-    const navigation = [
-        { label: 'Dashboard', href: dashboard.url() },
-        { label: 'Produk', href: productsIndex.url() },
-        { label: 'Pesanan', href: ordersIndex.url() },
+    const navigation: Array<{ label: string; href: string; icon: IconName }> = [
+        { label: 'Dashboard', href: dashboard.url(), icon: 'grid' },
+        { label: 'Produk', href: productsIndex.url(), icon: 'box' },
     ];
 
+    const brand = (
+        <Link href={dashboard.url()} className="flex items-center gap-2.5">
+            <img
+                src={logo}
+                alt=""
+                className="h-8 w-8 rounded-full object-cover"
+            />
+            <span>
+                <span className="block text-base font-semibold text-ink">
+                    PaluGada
+                </span>
+                <span className="block text-xs text-muted">Admin Portal</span>
+            </span>
+        </Link>
+    );
+
     return (
-        <div className="flex min-h-screen bg-canvas text-ink">
-            <aside className="hidden w-64 shrink-0 flex-col border-r border-border bg-white md:flex">
-                <Link
-                    href={dashboard.url()}
-                    className="flex items-center gap-2.5 border-b border-border px-6 py-5"
-                >
-                    <img
-                        src={logoMark}
-                        alt=""
-                        className="h-9 w-9 rounded-full object-cover"
-                    />
-                    <span>
-                        <span className="block text-base font-black text-ink">
-                            PaluGada
-                        </span>
-                        <span className="block text-[11px] font-bold text-primary uppercase">
-                            Admin Portal
-                        </span>
-                    </span>
-                </Link>
+        <div className="flex min-h-screen flex-col bg-white text-ink md:flex-row">
+            <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-r border-border bg-canvas p-4 md:flex">
+                <div className="px-2 py-2">{brand}</div>
 
                 <nav
                     aria-label="Menu admin"
-                    className="flex flex-col gap-1 p-4"
+                    className="mt-6 flex flex-col gap-1"
                 >
-                    {navigation.map((item) => (
-                        <Link
-                            key={item.href}
-                            href={item.href}
-                            prefetch
-                            aria-current={
-                                currentUrl.startsWith(item.href)
-                                    ? 'page'
-                                    : undefined
-                            }
-                            className={
-                                currentUrl.startsWith(item.href)
-                                    ? 'rounded-[12px] bg-primary px-4 py-2.5 text-sm font-bold text-white'
-                                    : 'rounded-[12px] px-4 py-2.5 text-sm font-semibold text-ink hover:bg-canvas'
-                            }
-                        >
-                            {item.label}
-                        </Link>
-                    ))}
+                    {navigation.map((item) => {
+                        const active = currentUrl.startsWith(item.href);
+
+                        return (
+                            <Link
+                                key={item.href}
+                                href={item.href}
+                                prefetch
+                                aria-current={active ? 'page' : undefined}
+                                className={`flex items-center gap-3 rounded-[12px] border px-3 py-2 text-sm ${
+                                    active
+                                        ? 'border-border bg-white font-semibold text-ink'
+                                        : 'border-transparent font-medium text-muted hover:text-ink'
+                                }`}
+                            >
+                                <Icon name={item.icon} />
+                                {item.label}
+                            </Link>
+                        );
+                    })}
                 </nav>
 
-                <div className="mt-auto border-t border-border p-4">
+                <div className="mt-auto border-t border-border-input px-2 pt-4">
                     {admin && (
-                        <div className="mb-3">
+                        <>
                             <p className="truncate text-sm font-semibold text-ink">
                                 {admin.name}
                             </p>
                             <p className="truncate text-xs text-muted">
                                 {admin.email}
                             </p>
-                        </div>
+                        </>
                     )}
                     <Link
                         href={home.url()}
-                        className="mb-2 block rounded-full px-4 py-2 text-center text-sm font-bold text-primary transition hover:bg-primary-tint"
+                        className="my-3 inline-flex items-center gap-1.5 text-sm font-semibold text-primary hover:text-primary-hover"
                     >
                         Lihat Toko
+                        <Icon name="external" className="h-4 w-4" />
                     </Link>
                     <Form {...destroy.form.post()}>
                         <button
                             type="submit"
-                            className="w-full rounded-full border border-border-input px-4 py-2 text-sm font-bold text-ink transition hover:bg-canvas"
+                            className={`${button('secondary')} w-full`}
                         >
                             Keluar
                         </button>
@@ -104,25 +106,13 @@ export default function AdminLayout({
             </aside>
 
             <div className="min-w-0 flex-1">
-                <header className="border-b border-border bg-white md:hidden">
+                <header className="border-b border-border bg-canvas md:hidden">
                     <div className="flex items-center justify-between gap-4 px-4 py-3">
-                        <Link
-                            href={dashboard.url()}
-                            className="flex items-center gap-2"
-                        >
-                            <img
-                                src={logoMark}
-                                alt=""
-                                className="h-8 w-8 rounded-full object-cover"
-                            />
-                            <span className="text-sm font-black text-ink">
-                                PaluGada Admin
-                            </span>
-                        </Link>
+                        {brand}
                         <Form {...destroy.form.post()}>
                             <button
                                 type="submit"
-                                className="rounded-full border border-border-input px-4 py-1.5 text-xs font-bold text-ink transition hover:bg-canvas"
+                                className={button('secondary')}
                             >
                                 Keluar
                             </button>
@@ -132,41 +122,48 @@ export default function AdminLayout({
                         aria-label="Menu admin"
                         className="flex gap-1 overflow-x-auto px-3 pb-2 text-sm"
                     >
-                        {navigation.map((item) => (
-                            <Link
-                                key={item.href}
-                                href={item.href}
-                                aria-current={
-                                    currentUrl.startsWith(item.href)
-                                        ? 'page'
-                                        : undefined
-                                }
-                                className={
-                                    currentUrl.startsWith(item.href)
-                                        ? 'rounded-full bg-primary px-4 py-1.5 font-bold whitespace-nowrap text-white'
-                                        : 'rounded-full px-4 py-1.5 font-semibold whitespace-nowrap text-muted hover:bg-canvas'
-                                }
-                            >
-                                {item.label}
-                            </Link>
-                        ))}
+                        {navigation.map((item) => {
+                            const active = currentUrl.startsWith(item.href);
+
+                            return (
+                                <Link
+                                    key={item.href}
+                                    href={item.href}
+                                    aria-current={active ? 'page' : undefined}
+                                    className={`flex items-center gap-2 rounded-full border px-4 py-1.5 whitespace-nowrap ${
+                                        active
+                                            ? 'border-border bg-white font-semibold text-ink'
+                                            : 'border-transparent font-medium text-muted'
+                                    }`}
+                                >
+                                    <Icon
+                                        name={item.icon}
+                                        className="h-4 w-4"
+                                    />
+                                    {item.label}
+                                </Link>
+                            );
+                        })}
+                        <Link
+                            href={home.url()}
+                            className="ml-auto px-2 py-1.5 font-semibold whitespace-nowrap text-primary"
+                        >
+                            Lihat Toko
+                        </Link>
                     </nav>
                 </header>
 
-                <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6 md:py-8">
+                <main className="mx-auto max-w-6xl px-4 py-6 sm:px-10 md:py-10">
                     <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
-                        <h1 className="text-2xl font-bold tracking-tight text-ink">
+                        <h1 className="text-2xl font-semibold tracking-tight text-ink md:text-4xl">
                             {title}
                         </h1>
                         {actions}
                     </div>
 
                     {flash && (
-                        <div
-                            role="status"
-                            className="mb-6 rounded-[16px] border border-primary/20 bg-primary-tint px-4 py-3 text-sm text-ink"
-                        >
-                            {flash}
+                        <div className="mb-6">
+                            <Notice>{flash}</Notice>
                         </div>
                     )}
 

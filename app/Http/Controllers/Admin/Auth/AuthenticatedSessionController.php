@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\Auth;
 class AuthenticatedSessionController extends Controller
 {
     /**
-     * Close the admin session. Signing in happens on the shared login page.
+     * Close the admin session.
      */
     public function destroy(Request $request): RedirectResponse
     {

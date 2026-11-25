@@ -15,7 +15,7 @@ enum UnitStatus: string
     public const Archived = self::Sold;
 
     /**
-     * Determine whether the unit may still be added to a cart or checked out.
+     * Determine whether the unit is still offered to buyers.
      */
     public function isPurchasable(): bool
     {

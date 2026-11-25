@@ -1,134 +1,141 @@
-import { show as showOrder } from '@/actions/App/Http/Controllers/Admin/OrderController';
+import {
+    index as productsIndex,
+    updateStatus,
+} from '@/actions/App/Http/Controllers/Admin/ProductController';
+import { button } from '@/components/button-styles';
+import EmptyState from '@/components/empty-state';
+import Icon, { type IconName } from '@/components/icon';
 import AdminLayout from '@/layouts/admin-layout';
-import { formatRupiah } from '@/lib/format';
-import type { FulfillmentQueueItem } from '@/types';
-import { Head, Link } from '@inertiajs/react';
+import { formatShortPriceRange } from '@/lib/format';
+import type { Product, UnitStatus } from '@/types';
+import { Head, Link, router } from '@inertiajs/react';
 
 type DashboardStats = {
     available_units: number;
     booked_units: number;
-    awaiting_fulfillment: number;
-    total_revenue: string;
-    gross_profit: string;
-};
-
-const orderTypeLabels: Record<string, string> = {
-    STORE_PICKUP: 'Ambil di Toko',
-    DELIVERY: 'Kirim Ekspedisi',
+    sold_units: number;
 };
 
 const statCards: Array<{
     key: keyof DashboardStats;
     label: string;
-    format?: (value: string | number) => string;
+    icon: IconName;
 }> = [
-    { key: 'total_revenue', label: 'Total Omzet', format: formatRupiah },
-    { key: 'gross_profit', label: 'Laba Kotor', format: formatRupiah },
-    { key: 'available_units', label: 'Unit Tersedia' },
-    { key: 'booked_units', label: 'Unit Ter-booking' },
-    { key: 'awaiting_fulfillment', label: 'Menunggu Serah Terima' },
+    { key: 'available_units', label: 'Unit Tersedia', icon: 'box' },
+    { key: 'booked_units', label: 'Unit Dibooking', icon: 'bookmark' },
+    { key: 'sold_units', label: 'Unit Terjual', icon: 'tag' },
 ];
 
 export default function AdminDashboard({
     stats,
-    fulfillmentQueue,
+    bookedUnits,
 }: {
     stats: DashboardStats;
-    fulfillmentQueue: FulfillmentQueueItem[];
+    bookedUnits: Product[];
 }) {
+    function changeStatus(product: Product, status: UnitStatus) {
+        router.patch(
+            updateStatus.url(product.id),
+            { status },
+            { preserveScroll: true },
+        );
+    }
+
     return (
-        <AdminLayout title="Dashboard Admin">
+        <AdminLayout title="Dashboard">
             <Head title="Dashboard Admin" />
 
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
-                {statCards.map(({ key, label, format }) => (
+            <div className="grid gap-4 sm:grid-cols-3">
+                {statCards.map((card) => (
                     <div
-                        key={key}
-                        className="rounded-[24px] border border-border bg-white p-5"
+                        key={card.key}
+                        className="rounded-[18px] border border-border p-5"
                     >
-                        <p className="text-sm text-muted">{label}</p>
-                        <p className="mt-2 text-2xl font-medium">
-                            {format ? format(stats[key]) : stats[key]}
+                        <span className="flex h-9 w-9 items-center justify-center rounded-full bg-canvas text-ink">
+                            <Icon
+                                name={card.icon}
+                                className="h-[18px] w-[18px]"
+                            />
+                        </span>
+                        <p className="mt-4 text-sm text-muted">{card.label}</p>
+                        <p className="mt-1 text-2xl font-semibold">
+                            {stats[card.key]}
                         </p>
                     </div>
                 ))}
             </div>
 
-            <section className="mt-8">
-                <h2 className="text-sm font-medium">Antrean Booking Aktif</h2>
-                <p className="mt-1 text-xs text-muted">
-                    Pesanan yang sudah dibayar dan menunggu serah terima atau
-                    konfirmasi WhatsApp.
+            <section className="mt-10">
+                <h2 className="text-lg font-semibold">Unit Dibooking</h2>
+                <p className="mt-1 text-sm text-muted">
+                    Booking dibuat di menu{' '}
+                    <Link
+                        href={productsIndex.url()}
+                        className="font-semibold text-primary"
+                    >
+                        Produk
+                    </Link>{' '}
+                    setelah pembeli sepakat lewat WhatsApp.
                 </p>
 
-                {fulfillmentQueue.length === 0 ? (
-                    <p className="mt-4 rounded-lg border border-dashed border-border p-6 text-center text-sm text-muted">
-                        Tidak ada antrean saat ini.
-                    </p>
-                ) : (
-                    <div className="mt-4 overflow-x-auto rounded-[24px] border border-border bg-white">
-                        <table className="w-full text-left text-sm">
-                            <thead className="border-b border-border text-muted">
-                                <tr>
-                                    <th className="px-4 py-3 font-medium">
-                                        No. Pesanan
-                                    </th>
-                                    <th className="px-4 py-3 font-medium">
-                                        Unit
-                                    </th>
-                                    <th className="px-4 py-3 font-medium">
-                                        Pembeli
-                                    </th>
-                                    <th className="px-4 py-3 font-medium">
-                                        Metode
-                                    </th>
-                                    <th className="px-4 py-3 font-medium">
-                                        WhatsApp
-                                    </th>
-                                    <th className="px-4 py-3 font-medium">
-                                        Aksi
-                                    </th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {fulfillmentQueue.map((order) => (
-                                    <tr
-                                        key={order.id}
-                                        className="border-b border-border last:border-0"
-                                    >
-                                        <td className="px-4 py-3 font-mono text-xs">
-                                            {order.order_number}
-                                        </td>
-                                        <td className="px-4 py-3">
-                                            {order.product.model_name}
-                                        </td>
-                                        <td className="px-4 py-3">
-                                            {order.user.name}
-                                        </td>
-                                        <td className="px-4 py-3">
-                                            {orderTypeLabels[
-                                                order.order_type
-                                            ] ?? order.order_type}
-                                        </td>
-                                        <td className="px-4 py-3">
-                                            {order.wa_confirmed
-                                                ? 'Sudah'
-                                                : 'Belum'}
-                                        </td>
-                                        <td className="px-4 py-3">
-                                            <Link
-                                                href={showOrder.url(order.id)}
-                                                className="text-sm font-semibold text-primary hover:text-primary-hover"
-                                            >
-                                                Proses
-                                            </Link>
-                                        </td>
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </table>
-                    </div>
-                )}
+                <div className="mt-4">
+                    {bookedUnits.length === 0 ? (
+                        <EmptyState
+                            icon="bookmark"
+                            title="Tidak ada unit yang dibooking."
+                            description="Unit yang Anda booking akan muncul di sini."
+                        />
+                    ) : (
+                        <ul className="divide-y divide-border rounded-[18px] border border-border">
+                            {bookedUnits.map((product) => (
+                                <li
+                                    key={product.id}
+                                    className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between"
+                                >
+                                    <div>
+                                        <p className="text-sm font-semibold">
+                                            {product.model_name}
+                                        </p>
+                                        <p className="text-xs text-muted">
+                                            {product.brand?.name} ·{' '}
+                                            {product.variant} · IMEI{' '}
+                                            {product.imei}
+                                        </p>
+                                        <p className="mt-1 text-sm">
+                                            {formatShortPriceRange(
+                                                product.price_min,
+                                                product.price_max,
+                                            )}
+                                        </p>
+                                    </div>
+                                    <div className="flex flex-wrap gap-2">
+                                        <button
+                                            type="button"
+                                            onClick={() =>
+                                                changeStatus(
+                                                    product,
+                                                    'AVAILABLE',
+                                                )
+                                            }
+                                            className={button('secondary')}
+                                        >
+                                            Batalkan booking
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={() =>
+                                                changeStatus(product, 'SOLD')
+                                            }
+                                            className={button('primary')}
+                                        >
+                                            Tandai terjual
+                                        </button>
+                                    </div>
+                                </li>
+                            ))}
+                        </ul>
+                    )}
+                </div>
             </section>
         </AdminLayout>
     );

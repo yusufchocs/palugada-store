@@ -8,7 +8,7 @@ return [
     |--------------------------------------------------------------------------
     |
     | The admin account is pre-configured (there is no public registration
-    | form). The admin signs in on the shared login page with this email.
+    | form). The admin signs in at /adminlogin with this email.
     | These values are only consumed by Database\Seeders\AdminSeeder, so set
     | them in the environment before seeding a new deployment.
     |
@@ -26,8 +26,9 @@ return [
     | Store Profile
     |--------------------------------------------------------------------------
     |
-    | Shown on the home page hero, the location section and the WhatsApp
-    | confirmation link. Override per environment through the .env file.
+    | Shown on the home page, the footer and the WhatsApp links. Prices are
+    | negotiated over WhatsApp, so keep that number correct. Empty optional
+    | entries are not shown.
     |
     */
 
@@ -36,23 +37,12 @@ return [
         'tagline' => env('STORE_TAGLINE', 'Buy, Sell & Exchange'),
         'whatsapp' => env('STORE_WHATSAPP', '6281234567890'),
         'instagram' => env('STORE_INSTAGRAM', 'https://www.instagram.com/'),
+        'youtube' => env('STORE_YOUTUBE'),
+        'tiktok' => env('STORE_TIKTOK'),
+        'email' => env('STORE_EMAIL'),
         'address' => env('STORE_ADDRESS', 'Alamat toko belum diisi.'),
         'maps_embed_url' => env('STORE_MAPS_EMBED_URL'),
         'opening_hours' => env('STORE_OPENING_HOURS', 'Senin - Sabtu, 09.00 - 20.00 WIB'),
-    ],
-
-    /*
-    |--------------------------------------------------------------------------
-    | Orders
-    |--------------------------------------------------------------------------
-    |
-    | How long a unit stays held for an unpaid order. Keep this in step with the
-    | Midtrans Snap expiry so both sides release the unit at the same time.
-    |
-    */
-
-    'orders' => [
-        'hold_minutes' => (int) env('ORDER_HOLD_MINUTES', 15),
     ],
 
     /*

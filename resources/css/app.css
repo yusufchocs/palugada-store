@@ -5,22 +5,25 @@
 
 @theme {
     --font-sans:
-        'Nunito Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
+        'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
         ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji',
         'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
 
-    /* PALUGADA design tokens: spesifikasi_desain_panduan_ui_palugada.md */
-    --color-primary: #0973d2;
-    --color-primary-hover: #075cb0;
-    --color-primary-tint: #f2f8ff;
+    /*
+     * Tokens from the "desain palugada" Figma file. Neutrals carry the content,
+     * the one blue marks actions, red is only for errors and destructive steps.
+     */
+    --color-primary: #0071e3;
+    --color-primary-hover: #0062c4;
+    --color-primary-tint: #f5f5f7;
     --color-canvas: #f5f5f7;
     --color-surface: #ffffff;
-    --color-ink: #111827;
-    --color-muted: #64748b;
+    --color-ink: #1d1d1f;
+    --color-muted: #6e6e73;
+    --color-disabled: #86868b;
     --color-border: #e8e8ed;
-    --color-border-input: #d8dee8;
-    --color-border-grid: #e6e9ed;
-    --color-photo-bg: #f7f7f8;
-    --color-whatsapp: #25d366;
-    --color-whatsapp-hover: #1ebe5d;
+    --color-border-input: #d2d2d7;
+    --color-border-grid: #e8e8ed;
+    --color-photo-bg: #f5f5f7;
+    --color-danger: #c4001a;
 }

@@ -1,5 +1,6 @@
+import Notice from '@/components/notice';
 import home from '@/actions/App/Http/Controllers/HomeController';
-import logoMark from '@/images/logo-mark.jpg';
+import logo from '@/images/design/logo.jpg';
 import { Link, usePage } from '@inertiajs/react';
 import type { PropsWithChildren } from 'react';
 
@@ -16,40 +17,29 @@ export default function AuthLayout({
     const status = usePage().props.flash?.status ?? null;
 
     return (
-        <div className="flex min-h-screen items-center justify-center bg-canvas p-6 text-ink">
-            <div className="w-full max-w-sm">
+        <div className="flex min-h-screen items-center justify-center bg-canvas p-4 text-ink">
+            <div className="w-full max-w-[420px] rounded-[18px] border border-border bg-white p-6 sm:p-8">
                 <div className="mb-6 text-center">
-                    <Link
-                        href={home.url()}
-                        className="inline-flex flex-col items-center gap-2"
-                    >
+                    <Link href={home.url()} aria-label="Ke beranda toko">
                         <img
-                            src={logoMark}
+                            src={logo}
                             alt=""
-                            className="h-12 w-12 rounded-full object-cover"
+                            className="mx-auto h-12 w-12 rounded-full object-cover"
                         />
-                        <span className="text-lg font-black text-ink">
-                            PaluGada
-                        </span>
                     </Link>
-                    <h1 className="mt-3 text-xl font-bold tracking-tight text-ink">
+                    <h1 className="mt-3 text-3xl font-semibold tracking-tight">
                         {title}
                     </h1>
-                    <p className="mt-1 text-sm text-muted">{description}</p>
+                    <p className="mt-2 text-base text-muted">{description}</p>
                 </div>
 
                 {status && (
-                    <p
-                        role="status"
-                        className="mb-4 rounded-[16px] border border-primary/20 bg-primary-tint px-4 py-3 text-sm text-ink"
-                    >
-                        {status}
-                    </p>
+                    <div className="mb-5">
+                        <Notice>{status}</Notice>
+                    </div>
                 )}
 
-                <div className="rounded-[24px] border border-border bg-white p-6 shadow-sm">
-                    {children}
-                </div>
+                {children}
             </div>
         </div>
     );

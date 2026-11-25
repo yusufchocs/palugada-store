@@ -36,7 +36,8 @@ type ProductFormData = {
     qc_notes: string;
     warranty_days: string;
     cost_price: string;
-    selling_price: string;
+    price_min: string;
+    price_max: string;
     is_featured: boolean;
     status: string;
     kept_images: string[];
@@ -46,6 +47,11 @@ type ProductFormData = {
 type NewPhoto = { file: File; url: string };
 
 const UPLOADABLE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+
+/** Stored prices arrive as "4000000.00"; the inputs take whole rupiah. */
+function wholeRupiah(value?: string): string {
+    return value ? String(Number(value)) : '';
+}
 
 export default function ProductForm({
     product,
@@ -92,8 +98,9 @@ export default function ProductForm({
         qc_passed: product?.qc_passed ?? false,
         qc_notes: product?.qc_notes ?? '',
         warranty_days: product?.warranty_days?.toString() ?? '30',
-        cost_price: product?.cost_price ?? '',
-        selling_price: product?.selling_price ?? '',
+        cost_price: wholeRupiah(product?.cost_price),
+        price_min: wholeRupiah(product?.price_min),
+        price_max: wholeRupiah(product?.price_max),
         is_featured: product?.is_featured ?? false,
         status: product?.status ?? 'AVAILABLE',
         kept_images: product?.images ?? [],
@@ -237,9 +244,9 @@ export default function ProductForm({
                         ref={errorSummary}
                         role="alert"
                         tabIndex={-1}
-                        className="scroll-mt-6 rounded-[16px] border border-red-200 bg-red-50 p-4 text-sm text-red-700 outline-none"
+                        className="scroll-mt-6 rounded-[12px] bg-canvas p-4 text-sm text-danger outline-none"
                     >
-                        <p className="font-bold">
+                        <p className="font-semibold">
                             Unit belum tersimpan. Periksa isian berikut:
                         </p>
                         <ul className="mt-2 list-disc space-y-1 pl-5">
@@ -307,18 +314,38 @@ export default function ProductForm({
                     </FormField>
 
                     <FormField
-                        label="Harga Jual (Rp)"
-                        error={errors.selling_price}
-                        htmlFor="selling_price"
+                        label="Harga Terendah (Rp)"
+                        hint="Pembeli melihat kisaran dari angka ini..."
+                        error={errors.price_min}
+                        htmlFor="price_min"
                     >
                         <input
-                            id="selling_price"
+                            id="price_min"
                             type="number"
                             min={0}
                             step="1000"
-                            value={data.selling_price}
+                            value={data.price_min}
                             onChange={(event) =>
-                                setData('selling_price', event.target.value)
+                                setData('price_min', event.target.value)
+                            }
+                            className={fieldClass}
+                        />
+                    </FormField>
+
+                    <FormField
+                        label="Harga Tertinggi (Rp)"
+                        hint="...sampai angka ini. Samakan jika harganya pasti."
+                        error={errors.price_max}
+                        htmlFor="price_max"
+                    >
+                        <input
+                            id="price_max"
+                            type="number"
+                            min={0}
+                            step="1000"
+                            value={data.price_max}
+                            onChange={(event) =>
+                                setData('price_max', event.target.value)
                             }
                             className={fieldClass}
                         />
@@ -416,7 +443,7 @@ export default function ProductForm({
                             })}
                         </div>
                         {errors.qc_checklist && (
-                            <p className="mt-1 text-sm text-red-600">
+                            <p className="mt-1 text-sm text-danger">
                                 {errors.qc_checklist}
                             </p>
                         )}
@@ -611,13 +638,13 @@ export default function ProductForm({
                         />
 
                         {photoNotice && (
-                            <p className="mt-2 text-sm text-red-600">
+                            <p className="mt-2 text-sm text-danger">
                                 {photoNotice}
                             </p>
                         )}
 
                         {photoError && (
-                            <p className="mt-2 text-sm text-red-600">
+                            <p className="mt-2 text-sm text-danger">
                                 {photoError}
                             </p>
                         )}
@@ -635,7 +662,7 @@ export default function ProductForm({
                                             className="h-full w-full object-cover"
                                         />
                                         {position === 0 && (
-                                            <span className="absolute bottom-1 left-1 rounded-full bg-ink/80 px-2 py-0.5 text-[11px] font-bold text-white">
+                                            <span className="absolute bottom-1 left-1 rounded-full bg-ink/80 px-2 py-0.5 text-[11px] font-semibold text-white">
                                                 Utama
                                             </span>
                                         )}
@@ -643,7 +670,7 @@ export default function ProductForm({
                                             type="button"
                                             onClick={photo.remove}
                                             aria-label={`Hapus foto ${position + 1}`}
-                                            className="absolute top-1 right-1 flex h-6 w-6 items-center justify-center rounded-full bg-white text-ink shadow transition hover:bg-red-600 hover:text-white"
+                                            className="absolute top-1 right-1 flex h-6 w-6 items-center justify-center rounded-full bg-white text-ink shadow transition hover:bg-danger hover:text-white"
                                         >
                                             <svg
                                                 xmlns="http://www.w3.org/2000/svg"
@@ -669,7 +696,7 @@ export default function ProductForm({
                     <button
                         type="submit"
                         disabled={processing || compressing}
-                        className="rounded-full bg-primary px-6 py-2.5 text-sm font-bold text-white transition hover:bg-primary-hover disabled:opacity-60"
+                        className="rounded-full bg-primary px-6 py-2.5 text-sm font-semibold text-white transition hover:bg-primary-hover disabled:opacity-60"
                     >
                         {processing
                             ? 'Menyimpan...'
@@ -700,7 +727,7 @@ function Section({
 }) {
     return (
         <section className="rounded-[24px] border border-border bg-white p-5 sm:p-6">
-            <h2 className="text-base font-bold text-ink">{title}</h2>
+            <h2 className="text-base font-semibold text-ink">{title}</h2>
             {description && (
                 <p className="mt-1 text-sm text-muted">{description}</p>
             )}

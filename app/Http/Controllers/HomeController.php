@@ -21,7 +21,6 @@ class HomeController extends Controller
                 ->latest('created_at')
                 ->take(8)
                 ->get(),
-            'store' => config('palugada.store'),
         ]);
     }
 }

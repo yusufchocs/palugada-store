@@ -29,7 +29,8 @@ function productPayload(array $overrides = []): array
         'qc_notes' => 'Semua fungsi normal.',
         'warranty_days' => 30,
         'cost_price' => 5000000,
-        'selling_price' => 5900000,
+        'price_min' => 5900000,
+        'price_max' => 6300000,
         'is_featured' => false,
         'status' => UnitStatus::Available->value,
     ], $overrides);
@@ -133,14 +134,14 @@ it('requires at least one photo on create', function () {
     expect(Product::count())->toBe(0);
 });
 
-it('rejects a selling price below the cost price', function () {
+it('rejects a lowest price below the cost price', function () {
     $this->actingAs($this->admin, 'admin')
         ->post('/admin/products', productPayload([
             'cost_price' => 6000000,
-            'selling_price' => 5000000,
+            'price_min' => 5000000,
             'images' => [UploadedFile::fake()->create('front.webp', 120, 'image/webp')],
         ]))
-        ->assertSessionHasErrors('selling_price');
+        ->assertSessionHasErrors('price_min');
 
     expect(Product::count())->toBe(0);
 });
@@ -418,12 +419,12 @@ it('saves an edit to a unit that was entered without photos', function () {
     $this->actingAs($this->admin, 'admin')
         ->post("/admin/products/{$product->id}", productPayload([
             'imei' => '356789102345699',
-            'selling_price' => 6100000,
+            'price_min' => 6100000,
         ]))
         ->assertSessionHasNoErrors()
         ->assertRedirect(route('admin.products.index'));
 
-    expect($product->refresh()->selling_price)->toBe('6100000.00');
+    expect($product->refresh()->price_min)->toBe('6100000.00');
 });
 
 it('names missing fields in Indonesian on the unit form', function () {
@@ -438,4 +439,67 @@ it('names missing fields in Indonesian on the unit form', function () {
             'name' => 'Kolom model wajib diisi.',
             'imei' => 'Kolom IMEI wajib diisi.',
         ]);
+});
+
+it('rejects a price range that ends below where it starts', function () {
+    $this->actingAs($this->admin, 'admin')
+        ->post('/admin/products', productPayload([
+            'price_min' => 6_000_000,
+            'price_max' => 5_900_000,
+            'images' => [UploadedFile::fake()->create('front.webp', 120, 'image/webp')],
+        ]))
+        ->assertInvalid(['price_max' => 'Harga tertinggi tidak boleh di bawah harga terendah.']);
+
+    expect(Product::count())->toBe(0);
+});
+
+it('lets the admin book a unit, which hides it from buyers, and release it again', function () {
+    $product = Product::factory()->create();
+
+    $this->actingAs($this->admin, 'admin')
+        ->patch(route('admin.products.status', $product->id), ['status' => UnitStatus::Booking->value])
+        ->assertSessionHas('status');
+
+    expect($product->refresh()->status)->toBe(UnitStatus::Booking);
+    $this->get(route('products.show', $product))->assertNotFound();
+
+    $this->actingAs($this->admin, 'admin')
+        ->patch(route('admin.products.status', $product->id), ['status' => UnitStatus::Available->value]);
+
+    $this->get(route('products.show', $product->refresh()))->assertOk();
+});
+
+it('does not let a guest change the status of a unit', function () {
+    $product = Product::factory()->create();
+
+    $this->patch(route('admin.products.status', $product->id), ['status' => UnitStatus::Booking->value])
+        ->assertRedirect(route('login'));
+
+    expect($product->refresh()->status)->toBe(UnitStatus::Available);
+});
+
+it('rejects an unknown unit status', function () {
+    $product = Product::factory()->create();
+
+    $this->actingAs($this->admin, 'admin')
+        ->patch(route('admin.products.status', $product->id), ['status' => 'RESERVED'])
+        ->assertSessionHasErrors('status');
+
+    expect($product->refresh()->status)->toBe(UnitStatus::Available);
+});
+
+it('lists booked units on the dashboard with their full IMEI', function () {
+    $booked = Product::factory()->booked()->create();
+    Product::factory()->create();
+    Product::factory()->sold()->create();
+
+    $this->actingAs($this->admin, 'admin')
+        ->get('/admin/dashboard')
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('stats.available_units', 1)
+            ->where('stats.booked_units', 1)
+            ->where('stats.sold_units', 1)
+            ->has('bookedUnits', 1)
+            ->where('bookedUnits.0.imei', $booked->imei)
+        );
 });

@@ -1,9 +1,13 @@
 import { index } from '@/actions/App/Http/Controllers/CatalogController';
+import { button } from '@/components/button-styles';
+import EmptyState from '@/components/empty-state';
+import { fieldClass } from '@/components/form-field';
+import Pagination from '@/components/pagination';
 import ProductCard from '@/components/product-card';
 import StorefrontLayout from '@/layouts/storefront-layout';
 import type { CatalogBrand, Paginated, Product } from '@/types';
 import { Head, Link, router } from '@inertiajs/react';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 
 type CatalogFilters = {
     brand: string | null;
@@ -19,8 +23,22 @@ const sortOptions = [
     { value: 'price_desc', label: 'Termahal' },
 ];
 
-const fieldClass =
-    'rounded-[12px] border border-border-input bg-white px-3 py-2.5 text-sm text-ink outline-none focus:border-primary';
+function Filter({
+    label,
+    className = '',
+    children,
+}: {
+    label: string;
+    className?: string;
+    children: ReactNode;
+}) {
+    return (
+        <label className={`flex min-w-0 flex-col gap-1.5 ${className}`}>
+            <span className="text-sm font-medium text-ink">{label}</span>
+            {children}
+        </label>
+    );
+}
 
 export default function CatalogIndex({
     products,
@@ -51,7 +69,7 @@ export default function CatalogIndex({
                 sort: filters.sort,
                 ...next,
             },
-            { preserveState: true, replace: true },
+            { preserveState: true, preserveScroll: true, replace: true },
         );
     }
 
@@ -59,123 +77,135 @@ export default function CatalogIndex({
         <StorefrontLayout>
             <Head title="Katalog Produk" />
 
-            <div className="mx-auto max-w-7xl px-6 py-12">
-                <p className="text-xs font-extrabold tracking-wide text-primary uppercase md:text-sm">
+            <div className="mx-auto max-w-[1200px] px-4 py-10 sm:px-6 md:py-14">
+                <p className="text-sm font-semibold text-muted">
                     Katalog Lengkap
                 </p>
-                <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-ink md:text-5xl">
+                <h1 className="mt-2 text-3xl font-semibold tracking-tight text-ink md:text-5xl">
                     Perangkat pilihan, siap menemani.
                 </h1>
-                <p className="mt-2 text-sm text-muted md:text-base">
-                    {products.total} unit terinspeksi dan siap dibawa pulang
-                    hari ini.
+                <p className="mt-3 text-base text-muted md:text-lg">
+                    {products.total} unit terinspeksi. Harga berupa kisaran,
+                    harga pasti lewat chat admin di WhatsApp.
                 </p>
 
-                <div className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-                    <select
-                        aria-label="Filter brand"
-                        value={filters.brand ?? ''}
-                        onChange={(event) =>
-                            applyFilters({ brand: event.target.value })
-                        }
-                        className={fieldClass}
+                <div className="mt-8 grid grid-cols-2 gap-3 rounded-[18px] bg-canvas p-4 lg:grid-cols-5">
+                    <Filter label="Brand">
+                        <select
+                            value={filters.brand ?? ''}
+                            onChange={(event) =>
+                                applyFilters({ brand: event.target.value })
+                            }
+                            className={fieldClass}
+                        >
+                            <option value="">Semua brand</option>
+                            <option value="android">Semua Android</option>
+                            {brands.map((brand) => (
+                                <option key={brand.id} value={brand.slug}>
+                                    {brand.name}
+                                </option>
+                            ))}
+                        </select>
+                    </Filter>
+
+                    <Filter label="RAM / Storage">
+                        <select
+                            value={filters.storage ?? ''}
+                            onChange={(event) =>
+                                applyFilters({ storage: event.target.value })
+                            }
+                            className={fieldClass}
+                        >
+                            <option value="">Semua</option>
+                            {storageOptions.map((option) => (
+                                <option key={option} value={option}>
+                                    {option}
+                                </option>
+                            ))}
+                        </select>
+                    </Filter>
+
+                    <Filter label="Harga minimum">
+                        <input
+                            type="number"
+                            min={0}
+                            step="100000"
+                            inputMode="numeric"
+                            placeholder="Rp 0"
+                            value={minPrice}
+                            onChange={(event) =>
+                                setMinPrice(event.target.value)
+                            }
+                            onBlur={() => applyFilters({})}
+                            className={fieldClass}
+                        />
+                    </Filter>
+
+                    <Filter label="Harga maksimum">
+                        <input
+                            type="number"
+                            min={0}
+                            step="100000"
+                            inputMode="numeric"
+                            placeholder="Tanpa batas"
+                            value={maxPrice}
+                            onChange={(event) =>
+                                setMaxPrice(event.target.value)
+                            }
+                            onBlur={() => applyFilters({})}
+                            className={fieldClass}
+                        />
+                    </Filter>
+
+                    <Filter
+                        label="Urutkan"
+                        className="col-span-2 lg:col-span-1"
                     >
-                        <option value="">Semua brand</option>
-                        {brands.map((brand) => (
-                            <option key={brand.id} value={brand.slug}>
-                                {brand.name}
-                            </option>
-                        ))}
-                    </select>
-
-                    <select
-                        aria-label="Filter RAM dan storage"
-                        value={filters.storage ?? ''}
-                        onChange={(event) =>
-                            applyFilters({ storage: event.target.value })
-                        }
-                        className={fieldClass}
-                    >
-                        <option value="">Semua RAM / Storage</option>
-                        {storageOptions.map((option) => (
-                            <option key={option} value={option}>
-                                {option}
-                            </option>
-                        ))}
-                    </select>
-
-                    <input
-                        type="number"
-                        min={0}
-                        step="100000"
-                        inputMode="numeric"
-                        aria-label="Harga minimum"
-                        placeholder="Harga min"
-                        value={minPrice}
-                        onChange={(event) => setMinPrice(event.target.value)}
-                        onBlur={() => applyFilters({})}
-                        className={fieldClass}
-                    />
-
-                    <input
-                        type="number"
-                        min={0}
-                        step="100000"
-                        inputMode="numeric"
-                        aria-label="Harga maksimum"
-                        placeholder="Harga maks"
-                        value={maxPrice}
-                        onChange={(event) => setMaxPrice(event.target.value)}
-                        onBlur={() => applyFilters({})}
-                        className={fieldClass}
-                    />
-
-                    <select
-                        aria-label="Urutkan"
-                        value={filters.sort}
-                        onChange={(event) =>
-                            applyFilters({ sort: event.target.value })
-                        }
-                        className={fieldClass}
-                    >
-                        {sortOptions.map((option) => (
-                            <option key={option.value} value={option.value}>
-                                {option.label}
-                            </option>
-                        ))}
-                    </select>
+                        <select
+                            value={filters.sort}
+                            onChange={(event) =>
+                                applyFilters({ sort: event.target.value })
+                            }
+                            className={fieldClass}
+                        >
+                            {sortOptions.map((option) => (
+                                <option key={option.value} value={option.value}>
+                                    {option.label}
+                                </option>
+                            ))}
+                        </select>
+                    </Filter>
                 </div>
 
-                {products.data.length === 0 ? (
-                    <p className="mt-10 rounded-[24px] border border-dashed border-border p-10 text-center text-sm text-muted">
-                        Tidak ada unit yang cocok dengan filter ini. Coba
-                        longgarkan pilihan Anda.
-                    </p>
-                ) : (
-                    <div className="mt-10 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-                        {products.data.map((product) => (
-                            <ProductCard key={product.id} product={product} />
-                        ))}
-                    </div>
-                )}
+                <div className="mt-6">
+                    {products.data.length === 0 ? (
+                        <EmptyState
+                            icon="search"
+                            title="Tidak ada unit yang cocok."
+                            description="Coba longgarkan pilihan filter Anda."
+                        >
+                            <Link
+                                href={index.url()}
+                                className={button('secondary')}
+                            >
+                                Hapus filter
+                            </Link>
+                        </EmptyState>
+                    ) : (
+                        <div className="grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-6 lg:grid-cols-4">
+                            {products.data.map((product) => (
+                                <ProductCard
+                                    key={product.id}
+                                    product={product}
+                                />
+                            ))}
+                        </div>
+                    )}
+                </div>
 
                 {products.last_page > 1 && (
-                    <div className="mt-10 flex flex-wrap gap-2">
-                        {products.links.map((link) => (
-                            <Link
-                                key={link.label}
-                                href={link.url ?? '#'}
-                                preserveState
-                                className={
-                                    link.active
-                                        ? 'rounded-full bg-primary px-3.5 py-1.5 text-sm font-bold text-white'
-                                        : 'rounded-full border border-border-input px-3.5 py-1.5 text-sm text-ink hover:bg-white'
-                                }
-                                dangerouslySetInnerHTML={{
-                                    __html: link.label,
-                                }}
-                            />
-                        ))}
+                    <div className="mt-10">
+                        <Pagination links={products.links} />
                     </div>
                 )}
             </div>

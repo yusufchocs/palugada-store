@@ -38,7 +38,9 @@ export type Product = {
     service_history: string;
     /** Only serialized for admin screens; hidden from the storefront. */
     cost_price?: string;
-    selling_price: string;
+    /** Prices are negotiated over WhatsApp, so a unit shows a range. */
+    price_min: string;
+    price_max: string;
     is_featured: boolean;
     status: UnitStatus;
     images: string[];

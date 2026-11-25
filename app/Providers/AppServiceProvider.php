@@ -40,7 +40,7 @@ class AppServiceProvider extends ServiceProvider
                 ? $notifiable->getEmailForPasswordReset()
                 : '';
 
-            $expiresIn = (int) config('auth.passwords.users.expire', 60);
+            $expiresIn = (int) config('auth.passwords.admins.expire', 60);
 
             return (new MailMessage)
                 ->subject('Atur Ulang Password '.config('palugada.store.name'))

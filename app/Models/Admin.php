@@ -14,7 +14,7 @@ use Illuminate\Support\Carbon;
 /**
  * Pre-configured store administrator. There is no public registration; accounts
  * are provisioned by Database\Seeders\AdminSeeder and sign in with their email
- * on the same login page customers use.
+ * at /adminlogin.
  *
  * @property int $id
  * @property string $username
@@ -52,15 +52,5 @@ class Admin extends Authenticatable
     public function products(): HasMany
     {
         return $this->hasMany(Product::class, 'created_by_admin');
-    }
-
-    /**
-     * Orders whose handover this admin verified.
-     *
-     * @return HasMany<Order, $this>
-     */
-    public function verifiedOrders(): HasMany
-    {
-        return $this->hasMany(Order::class, 'verified_by_admin');
     }
 }

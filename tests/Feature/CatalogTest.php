@@ -50,20 +50,37 @@ it('filters the catalog by brand', function () {
         );
 });
 
+it('treats android as every brand except apple', function () {
+    $apple = Brand::factory()->create(['name' => 'Apple', 'slug' => 'apple']);
+    $samsung = Brand::factory()->create(['name' => 'Samsung', 'slug' => 'samsung']);
+
+    Product::factory()->for($apple)->create();
+    $galaxy = Product::factory()->for($samsung)->create();
+
+    $this->get(route('products.index', ['brand' => 'android']))
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->has('products.data', 1)
+            ->where('products.data.0.id', $galaxy->id)
+        );
+});
+
 it('filters the catalog by storage and price range', function () {
     Product::factory()->create([
         'ram_storage' => '8GB / 256GB',
-        'selling_price' => 3_000_000,
+        'price_min' => 3_000_000,
+        'price_max' => 3_000_000,
         'cost_price' => 2_000_000,
     ]);
     Product::factory()->create([
         'ram_storage' => '8GB / 256GB',
-        'selling_price' => 9_000_000,
+        'price_min' => 9_000_000,
+        'price_max' => 9_000_000,
         'cost_price' => 8_000_000,
     ]);
     Product::factory()->create([
         'ram_storage' => '4GB / 64GB',
-        'selling_price' => 3_200_000,
+        'price_min' => 3_200_000,
+        'price_max' => 3_200_000,
         'cost_price' => 2_000_000,
     ]);
 
@@ -77,26 +94,51 @@ it('filters the catalog by storage and price range', function () {
         );
 });
 
+it('matches a unit whose price range overlaps the budget', function () {
+    Product::factory()->create(['price_min' => 4_000_000, 'price_max' => 4_500_000, 'cost_price' => 1_000_000]);
+
+    foreach ([['min_price' => 4_300_000], ['max_price' => 4_100_000]] as $budget) {
+        $this->get(route('products.index', $budget))
+            ->assertInertia(fn (AssertableInertia $page) => $page->has('products.data', 1));
+    }
+
+    foreach ([['min_price' => 4_600_000], ['max_price' => 3_900_000]] as $budget) {
+        $this->get(route('products.index', $budget))
+            ->assertInertia(fn (AssertableInertia $page) => $page->has('products.data', 0));
+    }
+});
+
 it('sorts the catalog by price in both directions', function () {
-    Product::factory()->create(['selling_price' => 5_000_000, 'cost_price' => 1_000_000]);
-    Product::factory()->create(['selling_price' => 2_000_000, 'cost_price' => 1_000_000]);
-    Product::factory()->create(['selling_price' => 8_000_000, 'cost_price' => 1_000_000]);
+    Product::factory()->create(['price_min' => 5_000_000, 'price_max' => 5_000_000, 'cost_price' => 1_000_000]);
+    Product::factory()->create(['price_min' => 2_000_000, 'price_max' => 2_000_000, 'cost_price' => 1_000_000]);
+    Product::factory()->create(['price_min' => 8_000_000, 'price_max' => 8_000_000, 'cost_price' => 1_000_000]);
 
     $this->get(route('products.index', ['sort' => 'price_asc']))
         ->assertInertia(fn (AssertableInertia $page) => $page
-            ->where('products.data.0.selling_price', '2000000.00')
+            ->where('products.data.0.price_min', '2000000.00')
         );
 
     $this->get(route('products.index', ['sort' => 'price_desc']))
         ->assertInertia(fn (AssertableInertia $page) => $page
-            ->where('products.data.0.selling_price', '8000000.00')
+            ->where('products.data.0.price_min', '8000000.00')
+        );
+});
+
+it('shows the store\'s own not found page for a unit that is gone', function () {
+    $product = Product::factory()->booked()->create();
+
+    $this->get(route('products.show', $product))
+        ->assertNotFound()
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->component('error')
+            ->where('status', 404)
         );
 });
 
 it('ignores an unknown sort key instead of failing', function () {
     Product::factory()->create();
 
-    $this->get(route('products.index', ['sort' => 'selling_price; drop table products']))
+    $this->get(route('products.index', ['sort' => 'price_min; drop table products']))
         ->assertOk()
         ->assertInertia(fn (AssertableInertia $page) => $page->where('filters.sort', 'newest'));
 });

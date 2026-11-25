@@ -19,8 +19,8 @@ class CatalogController extends Controller
      */
     private const SORTS = [
         'newest' => ['created_at', 'desc'],
-        'price_asc' => ['selling_price', 'asc'],
-        'price_desc' => ['selling_price', 'desc'],
+        'price_asc' => ['price_min', 'asc'],
+        'price_desc' => ['price_max', 'desc'],
     ];
 
     /**
@@ -42,13 +42,17 @@ class CatalogController extends Controller
             ->available()
             ->where('is_hidden', false)
             ->with('brand:id,name,slug')
+            // "android" is not a brand: it means every phone that is not Apple's.
             ->when($brandSlug !== '', fn (Builder $query) => $query->whereHas(
                 'brand',
-                fn (Builder $brand) => $brand->where('slug', $brandSlug),
+                fn (Builder $brand) => $brandSlug === 'android'
+                    ? $brand->where('slug', '!=', 'apple')
+                    : $brand->where('slug', $brandSlug),
             ))
             ->when($storage !== '', fn (Builder $query) => $query->where('variant', 'like', "%{$storage}%"))
-            ->when($minPrice !== null, fn (Builder $query) => $query->where('selling_price', '>=', $minPrice))
-            ->when($maxPrice !== null, fn (Builder $query) => $query->where('selling_price', '<=', $maxPrice))
+            // A unit matches when its price range overlaps the buyer's budget.
+            ->when($minPrice !== null, fn (Builder $query) => $query->where('price_max', '>=', $minPrice))
+            ->when($maxPrice !== null, fn (Builder $query) => $query->where('price_min', '<=', $maxPrice))
             ->orderBy($column, $direction)
             ->paginate(12)
             ->withQueryString();
@@ -93,7 +97,6 @@ class CatalogController extends Controller
                 ->with('brand:id,name')
                 ->take(4)
                 ->get(),
-            'store' => config('palugada.store'),
         ]);
     }
 }

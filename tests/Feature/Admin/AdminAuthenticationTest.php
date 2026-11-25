@@ -1,17 +1,21 @@
 <?php
 
 use App\Models\Admin;
-use App\Models\User;
 use Illuminate\Auth\Events\Lockout;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Schema;
 use Inertia\Testing\AssertableInertia;
 
-it('sends the old admin login address to the shared login page', function () {
-    $this->get('/admin/login')->assertRedirect('/login');
+it('serves the sign in page at /adminlogin only', function () {
+    $this->get('/adminlogin')
+        ->assertOk()
+        ->assertInertia(fn (AssertableInertia $page) => $page->component('auth/login'));
+
+    $this->get('/login')->assertNotFound();
+    $this->get('/register')->assertNotFound();
 });
 
-it('signs an admin in through the shared login page and opens the dashboard', function () {
+it('signs an admin in and opens the dashboard', function () {
     $admin = Admin::factory()->create([
         'email' => 'owner@palugada.test',
         'password' => 'secret-password',
@@ -25,33 +29,18 @@ it('signs an admin in through the shared login page and opens the dashboard', fu
     $this->assertAuthenticatedAs($admin, 'admin');
 });
 
-it('does not open a customer session when an admin logs in', function () {
+it('returns the admin to the page they asked for after signing in', function () {
     Admin::factory()->create([
         'email' => 'owner@palugada.test',
         'password' => 'secret-password',
     ]);
 
-    $this->post(route('login.store'), [
-        'email' => 'owner@palugada.test',
-        'password' => 'secret-password',
-    ]);
-
-    $this->assertAuthenticated('admin');
-    $this->assertGuest('web');
-});
-
-it('ignores a storefront page saved before the admin signed in', function () {
-    Admin::factory()->create([
-        'email' => 'owner@palugada.test',
-        'password' => 'secret-password',
-    ]);
-
-    $this->get(route('checkout.show'))->assertRedirect(route('login'));
+    $this->get(route('admin.products.index'))->assertRedirect(route('login'));
 
     $this->post(route('login.store'), [
         'email' => 'owner@palugada.test',
         'password' => 'secret-password',
-    ])->assertRedirect(route('admin.dashboard'));
+    ])->assertRedirect(route('admin.products.index'));
 });
 
 it('rejects a wrong admin password', function () {
@@ -119,26 +108,10 @@ it('redirects guests from the dashboard to the login page', function () {
     $this->get('/admin/dashboard')->assertRedirect(route('login'));
 });
 
-it('keeps a signed in customer out of the admin dashboard', function () {
-    $this->actingAs(User::factory()->create())
-        ->get('/admin/dashboard')
-        ->assertRedirect(route('login'));
-});
-
-it('keeps the login page open for customers while an admin is signed in', function () {
-    $admin = Admin::factory()->create();
-    $customer = User::factory()->create(['email' => 'budi@example.com']);
-
-    $this->actingAs($admin, 'admin')
+it('sends a signed in admin away from the sign in page', function () {
+    $this->actingAs(Admin::factory()->create(), 'admin')
         ->get(route('login'))
-        ->assertOk()
-        ->assertInertia(fn (AssertableInertia $page) => $page->component('auth/login'));
-
-    $this->actingAs($admin, 'admin')
-        ->post(route('login.store'), ['email' => 'budi@example.com', 'password' => 'password'])
-        ->assertRedirect(route('home'));
-
-    $this->assertAuthenticatedAs($customer, 'web');
+        ->assertRedirect(route('admin.dashboard'));
 });
 
 it('shows the dashboard summary to a signed in admin', function () {
@@ -149,7 +122,8 @@ it('shows the dashboard summary to a signed in admin', function () {
             ->component('admin/dashboard')
             ->has('stats.available_units')
             ->has('stats.booked_units')
-            ->has('stats.awaiting_fulfillment')
+            ->has('stats.sold_units')
+            ->has('bookedUnits')
             ->where('auth.admin.email', fn (string $email) => $email !== '')
             ->missing('auth.admin.password')
         );
@@ -169,17 +143,4 @@ it('stores session ids with a user_id column', function () {
 
 it('does not expose an admin registration route', function () {
     $this->get('/admin/register')->assertNotFound();
-});
-
-it('refuses a customer registration that reuses an admin email', function () {
-    Admin::factory()->create(['email' => 'owner@palugada.test']);
-
-    $this->post(route('register.store'), [
-        'name' => 'Bukan Admin',
-        'email' => 'owner@palugada.test',
-        'password' => 'kata-sandi-rahasia',
-        'password_confirmation' => 'kata-sandi-rahasia',
-    ])->assertSessionHasErrors('email');
-
-    expect(User::count())->toBe(0);
 });

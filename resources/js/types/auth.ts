@@ -1,14 +1,3 @@
-export type User = {
-    id: number;
-    name: string;
-    email: string;
-    avatar?: string;
-    email_verified_at: string | null;
-    created_at: string;
-    updated_at: string;
-    [key: string]: unknown; // This allows for additional properties...
-};
-
 export type Admin = {
     id: number;
     username: string;
@@ -20,6 +9,5 @@ export type Admin = {
 };
 
 export type Auth = {
-    user: User | null;
     admin: Admin | null;
 };

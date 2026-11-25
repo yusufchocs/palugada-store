@@ -1,11 +1,18 @@
 import {
     create,
-    destroy,
     edit,
     index,
     toggleFeatured,
+    updateStatus,
 } from '@/actions/App/Http/Controllers/Admin/ProductController';
+import ArchiveUnitDialog from '@/components/archive-unit-dialog';
+import { button } from '@/components/button-styles';
+import EmptyState from '@/components/empty-state';
+import { fieldClass } from '@/components/form-field';
+import Pagination from '@/components/pagination';
+import imageIcon from '@/images/design/image.svg';
 import AdminLayout from '@/layouts/admin-layout';
+import { formatShortPriceRange } from '@/lib/format';
 import type { Paginated, Product, SelectOption } from '@/types';
 import { Form, Head, Link, router } from '@inertiajs/react';
 import { useState } from 'react';
@@ -15,15 +22,7 @@ type Filters = {
     status: string | null;
 };
 
-const currency = new Intl.NumberFormat('id-ID', {
-    style: 'currency',
-    currency: 'IDR',
-    maximumFractionDigits: 0,
-});
-
-function formatPrice(value: string): string {
-    return currency.format(Number(value));
-}
+const cell = 'px-4 py-3';
 
 export default function ProductIndex({
     products,
@@ -51,23 +50,20 @@ export default function ProductIndex({
         <AdminLayout
             title="Manajemen Produk"
             actions={
-                <Link
-                    href={create.url()}
-                    className="rounded-full rounded-md bg-primary px-4 py-2.5 text-sm font-bold text-white transition hover:bg-primary-hover"
-                >
-                    Tambah Unit
+                <Link href={create.url()} className={button('primary')}>
+                    Tambah Unit +
                 </Link>
             }
         >
             <Head title="Manajemen Produk" />
 
-            <div className="mb-4 flex flex-wrap gap-3">
+            <div className="mb-6 flex flex-col gap-3 sm:flex-row">
                 <form
                     onSubmit={(event) => {
                         event.preventDefault();
                         applyFilters({ search });
                     }}
-                    className="flex gap-2"
+                    className="flex flex-1 gap-2"
                 >
                     <input
                         type="search"
@@ -75,11 +71,11 @@ export default function ProductIndex({
                         onChange={(event) => setSearch(event.target.value)}
                         placeholder="Cari model atau IMEI"
                         aria-label="Cari model atau IMEI"
-                        className="w-64 rounded-[12px] border border-border-input bg-white px-3 py-2.5 text-sm text-ink outline-none focus:border-primary"
+                        className={fieldClass}
                     />
                     <button
                         type="submit"
-                        className="rounded-full border border-border-input px-3 py-2 text-sm font-semibold text-ink transition hover:bg-canvas"
+                        className={`${button('secondary')} self-center`}
                     >
                         Cari
                     </button>
@@ -91,7 +87,7 @@ export default function ProductIndex({
                     onChange={(event) =>
                         applyFilters({ status: event.target.value })
                     }
-                    className="rounded-[12px] border border-border-input bg-white px-3 py-2.5 text-sm text-ink outline-none focus:border-primary"
+                    className={`${fieldClass} sm:w-52`}
                 >
                     <option value="">Semua status</option>
                     {statuses.map((status) => (
@@ -103,45 +99,54 @@ export default function ProductIndex({
             </div>
 
             {products.data.length === 0 ? (
-                <p className="rounded-lg border border-dashed border-border p-8 text-center text-sm text-muted">
-                    Belum ada unit yang cocok dengan filter ini.
-                </p>
+                <EmptyState
+                    icon="box"
+                    title="Belum ada unit yang cocok dengan filter ini."
+                    description="Ubah kata kunci atau pilih status lain."
+                />
             ) : (
-                <div className="overflow-x-auto rounded-[24px] border border-border bg-white">
-                    <table className="w-full text-left text-sm">
-                        <thead className="border-b border-border text-muted">
+                <div className="overflow-x-auto rounded-[18px] border border-border">
+                    <table className="w-full text-left text-sm whitespace-nowrap">
+                        <thead className="bg-canvas text-muted">
                             <tr>
-                                <th className="px-4 py-3 font-medium">Unit</th>
-                                <th className="px-4 py-3 font-medium">IMEI</th>
-                                <th className="px-4 py-3 font-medium">
-                                    Harga Jual
-                                </th>
-                                <th className="px-4 py-3 font-medium">
-                                    Status
-                                </th>
-                                <th className="px-4 py-3 font-medium">
-                                    Unggulan
-                                </th>
-                                <th className="px-4 py-3 font-medium">Aksi</th>
+                                {[
+                                    'Unit',
+                                    'IMEI',
+                                    'Kisaran Harga',
+                                    'Status',
+                                    'Unggulan',
+                                    'Aksi',
+                                ].map((heading) => (
+                                    <th
+                                        key={heading}
+                                        className={`${cell} font-semibold`}
+                                    >
+                                        {heading}
+                                    </th>
+                                ))}
                             </tr>
                         </thead>
-                        <tbody>
+                        <tbody className="divide-y divide-border">
                             {products.data.map((product) => (
-                                <tr
-                                    key={product.id}
-                                    className="border-b border-border last:border-0"
-                                >
-                                    <td className="px-4 py-3">
+                                <tr key={product.id}>
+                                    <td className={cell}>
                                         <div className="flex items-center gap-3">
-                                            {product.image_urls[0] && (
+                                            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[10px] bg-canvas">
                                                 <img
-                                                    src={product.image_urls[0]}
+                                                    src={
+                                                        product.image_urls[0] ??
+                                                        imageIcon
+                                                    }
                                                     alt=""
-                                                    className="h-10 w-10 rounded object-cover"
+                                                    className={
+                                                        product.image_urls[0]
+                                                            ? 'h-full w-full object-contain'
+                                                            : 'h-4 w-4'
+                                                    }
                                                 />
-                                            )}
+                                            </span>
                                             <div>
-                                                <p className="font-medium">
+                                                <p className="font-semibold">
                                                     {product.model_name}
                                                 </p>
                                                 <p className="text-xs text-muted">
@@ -151,22 +156,43 @@ export default function ProductIndex({
                                             </div>
                                         </div>
                                     </td>
-                                    <td className="px-4 py-3 font-mono text-xs">
-                                        {product.imei}
+                                    <td className={cell}>{product.imei}</td>
+                                    <td className={`${cell} font-semibold`}>
+                                        {formatShortPriceRange(
+                                            product.price_min,
+                                            product.price_max,
+                                        )}
                                     </td>
-                                    <td className="px-4 py-3">
-                                        {formatPrice(product.selling_price)}
+                                    <td className={cell}>
+                                        {/* Choosing "Booking" here is how a unit gets booked. */}
+                                        <select
+                                            value={product.status}
+                                            aria-label={`Status ${product.model_name} ${product.variant}`}
+                                            onChange={(event) =>
+                                                router.patch(
+                                                    updateStatus.url(
+                                                        product.id,
+                                                    ),
+                                                    {
+                                                        status: event.target
+                                                            .value,
+                                                    },
+                                                    { preserveScroll: true },
+                                                )
+                                            }
+                                            className={`${fieldClass} w-32 py-1.5`}
+                                        >
+                                            {statuses.map((status) => (
+                                                <option
+                                                    key={status.value}
+                                                    value={status.value}
+                                                >
+                                                    {status.label}
+                                                </option>
+                                            ))}
+                                        </select>
                                     </td>
-                                    <td className="px-4 py-3">
-                                        {
-                                            statuses.find(
-                                                (status) =>
-                                                    status.value ===
-                                                    product.status,
-                                            )?.label
-                                        }
-                                    </td>
-                                    <td className="px-4 py-3">
+                                    <td className={cell}>
                                         <Form
                                             {...toggleFeatured.form.patch(
                                                 product.id,
@@ -175,50 +201,47 @@ export default function ProductIndex({
                                         >
                                             <button
                                                 type="submit"
-                                                aria-pressed={
+                                                role="switch"
+                                                aria-checked={
                                                     product.is_featured
                                                 }
-                                                aria-label={`Ubah status unggulan ${product.model_name}`}
-                                                className={
-                                                    product.is_featured
-                                                        ? 'rounded-full bg-primary px-3 py-1 text-xs font-bold text-white'
-                                                        : 'rounded-full border border-border-input px-3 py-1 text-xs font-semibold text-muted'
-                                                }
+                                                aria-label={`Unggulan ${product.model_name}`}
+                                                className="flex items-center gap-2"
                                             >
-                                                {product.is_featured
-                                                    ? 'Unggulan'
-                                                    : 'Biasa'}
+                                                <span
+                                                    className={`flex h-5 w-9 rounded-full p-0.5 transition ${
+                                                        product.is_featured
+                                                            ? 'justify-end bg-primary'
+                                                            : 'justify-start bg-border-input'
+                                                    }`}
+                                                >
+                                                    <span className="h-4 w-4 rounded-full bg-white" />
+                                                </span>
+                                                <span
+                                                    className={
+                                                        product.is_featured
+                                                            ? 'font-medium'
+                                                            : 'text-muted'
+                                                    }
+                                                >
+                                                    {product.is_featured
+                                                        ? 'Unggulan'
+                                                        : 'Biasa'}
+                                                </span>
                                             </button>
                                         </Form>
                                     </td>
-                                    <td className="px-4 py-3">
+                                    <td className={cell}>
                                         <div className="flex items-center gap-3">
                                             <Link
                                                 href={edit.url(product.id)}
-                                                className="text-sm font-semibold text-primary hover:text-primary-hover"
+                                                className={button('secondary')}
                                             >
                                                 Ubah
                                             </Link>
-                                            <Form
-                                                {...destroy.form.delete(
-                                                    product.id,
-                                                )}
-                                                options={{
-                                                    preserveScroll: true,
-                                                }}
-                                                onBefore={() =>
-                                                    confirm(
-                                                        `Arsipkan unit ${product.model_name}? Unit akan hilang dari katalog.`,
-                                                    )
-                                                }
-                                            >
-                                                <button
-                                                    type="submit"
-                                                    className="text-sm font-semibold text-red-600 hover:underline"
-                                                >
-                                                    Arsipkan
-                                                </button>
-                                            </Form>
+                                            <ArchiveUnitDialog
+                                                product={product}
+                                            />
                                         </div>
                                     </td>
                                 </tr>
@@ -229,20 +252,8 @@ export default function ProductIndex({
             )}
 
             {products.last_page > 1 && (
-                <div className="mt-6 flex flex-wrap gap-2">
-                    {products.links.map((link) => (
-                        <Link
-                            key={link.label}
-                            href={link.url ?? '#'}
-                            preserveState
-                            className={
-                                link.active
-                                    ? 'rounded-full bg-primary px-3 py-1.5 text-sm font-bold text-white'
-                                    : 'rounded-full border border-border-input px-3 py-1.5 text-sm text-ink hover:bg-white'
-                            }
-                            dangerouslySetInnerHTML={{ __html: link.label }}
-                        />
-                    ))}
+                <div className="mt-6 flex justify-end">
+                    <Pagination links={products.links} />
                 </div>
             )}
         </AdminLayout>

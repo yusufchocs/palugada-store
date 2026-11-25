@@ -6,6 +6,7 @@ use App\Enums\UnitStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\StoreProductRequest;
 use App\Http\Requests\Admin\UpdateProductRequest;
+use App\Http\Requests\Admin\UpdateProductStatusRequest;
 use App\Models\Admin;
 use App\Models\Brand;
 use App\Models\Product;
@@ -189,6 +190,23 @@ class ProductController extends Controller
     }
 
     /**
+     * Book a unit for a buyer, release it again, or mark it sold. Buyers
+     * cannot do this themselves; they arrange it with the store on WhatsApp.
+     */
+    public function updateStatus(UpdateProductStatusRequest $request, Product $product): RedirectResponse
+    {
+        $status = UnitStatus::from((string) $request->validated('status'));
+
+        $product->update(['status' => $status]);
+
+        return back()->with('status', match ($status) {
+            UnitStatus::Booking => "Unit {$product->name} dibooking dan disembunyikan dari katalog.",
+            UnitStatus::Sold => "Unit {$product->name} ditandai terjual.",
+            UnitStatus::Available => "Unit {$product->name} tersedia lagi di katalog.",
+        });
+    }
+
+    /**
      * Archive a unit (mark as sold). Units are never deleted.
      */
     public function destroy(Product $product): RedirectResponse
@@ -217,7 +235,8 @@ class ProductController extends Controller
             'imei' => $data['imei'],
             'variant' => $data['variant'],
             'cost_price' => $data['cost_price'],
-            'selling_price' => $data['selling_price'],
+            'price_min' => $data['price_min'],
+            'price_max' => $data['price_max'],
             'battery_health' => $data['battery_health'] ?? null,
             'icloud_status' => $data['icloud_status'] ?? 'Aman · sudah logout',
             'region' => $data['region'] ?? 'Indonesia (PA/A)',
