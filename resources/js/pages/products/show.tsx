@@ -116,8 +116,6 @@ export default function ProductShow({
                         </p>
                         <p className="mt-3 flex items-center gap-1.5 text-sm text-muted">
                             <img src={shieldIcon} alt="" />
-                            {product.qc_passed &&
-                                'Unit Terverifikasi · QC Lolos · '}
                             Garansi toko {product.warranty_days} hari
                         </p>
 
@@ -141,14 +139,10 @@ export default function ProductShow({
                             <img
                                 src={whatsappButtonIcon}
                                 alt=""
-                                className="h-[18px]"
+                                className="h-5 w-5"
                             />
                             Tanya Harga via WhatsApp
                         </a>
-                        <p className="mt-3 text-center text-sm text-muted">
-                            Unit dibooking oleh admin setelah Anda sepakat lewat
-                            chat.
-                        </p>
                     </div>
                 </div>
 

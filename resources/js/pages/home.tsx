@@ -307,7 +307,7 @@ export default function Home({
                             <img
                                 src={whatsappButtonIcon}
                                 alt=""
-                                className="h-[18px]"
+                                className="h-5 w-5"
                             />
                             Chat Customer Care
                         </a>

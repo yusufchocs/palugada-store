@@ -1,6 +1,5 @@
 import { show } from '@/actions/App/Http/Controllers/CatalogController';
 import imageIcon from '@/images/design/image.svg';
-import shieldIcon from '@/images/design/shield-check.svg';
 import { formatShortPriceRange } from '@/lib/format';
 import type { Product } from '@/types';
 import { Link } from '@inertiajs/react';
@@ -50,12 +49,6 @@ export default function ProductCard({
                 <h3 className="text-sm font-semibold text-ink md:text-xl">
                     {product.model_name}
                 </h3>
-                {product.qc_passed && (
-                    <p className="flex items-start gap-1 text-xs font-medium text-muted">
-                        <img src={shieldIcon} alt="" className="mt-px" />
-                        Unit Terverifikasi · QC Lolos
-                    </p>
-                )}
 
                 <div className="mt-auto flex flex-col gap-2 pt-2">
                     <p className="text-sm font-semibold text-ink md:text-base">
