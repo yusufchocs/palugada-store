@@ -2,10 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\UnitStatus;
 use App\Models\Brand;
 use App\Models\Product;
 use Illuminate\Contracts\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -13,34 +15,17 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 class CatalogController extends Controller
 {
     /**
-     * Sort keys the catalog accepts, mapped to their column and direction.
-     *
-     * @var array<string, array{0: string, 1: string}>
-     */
-    private const SORTS = [
-        'newest' => ['created_at', 'desc'],
-        'price_asc' => ['price_min', 'asc'],
-        'price_desc' => ['price_max', 'desc'],
-    ];
-
-    /**
-     * Browse every unit that is still for sale.
+     * Browse the units on the storefront, newest first.
      */
     public function index(Request $request): Response
     {
         $brandSlug = trim((string) $request->string('brand'));
         $storage = trim((string) $request->string('storage'));
-        $minPrice = $request->integer('min_price') ?: null;
-        $maxPrice = $request->integer('max_price') ?: null;
-        $sort = array_key_exists((string) $request->string('sort'), self::SORTS)
-            ? (string) $request->string('sort')
-            : 'newest';
-
-        [$column, $direction] = self::SORTS[$sort];
+        $search = trim((string) $request->string('search'));
+        $readyOnly = $request->boolean('ready');
 
         $products = Product::query()
-            ->available()
-            ->where('is_hidden', false)
+            ->listed()
             ->with('brand:id,name,slug')
             // "android" is not a brand: it means every phone that is not Apple's.
             ->when($brandSlug !== '', fn (Builder $query) => $query->whereHas(
@@ -49,31 +34,30 @@ class CatalogController extends Controller
                     ? $brand->where('slug', '!=', 'apple')
                     : $brand->where('slug', $brandSlug),
             ))
-            ->when($storage !== '', fn (Builder $query) => $query->where('variant', 'like', "%{$storage}%"))
-            // A unit matches when its price range overlaps the buyer's budget.
-            ->when($minPrice !== null, fn (Builder $query) => $query->where('price_max', '>=', $minPrice))
-            ->when($maxPrice !== null, fn (Builder $query) => $query->where('price_min', '<=', $maxPrice))
-            ->orderBy($column, $direction)
+            // Match the whole size: "8 GB" must not also find "128 GB".
+            ->when($storage !== '', fn (Builder $query) => $query->where(
+                fn (Builder $variant) => $variant
+                    ->where('variant', $storage)
+                    ->orWhere('variant', 'like', "{$storage} · %"),
+            ))
+            ->when($search !== '', fn (Builder $query) => $query->whereLike('name', "%{$search}%", caseSensitive: false))
+            ->when($readyOnly, fn (Builder $query) => $query->where('status', UnitStatus::Available))
+            ->latest('created_at')
             ->paginate(12)
             ->withQueryString();
 
         return Inertia::render('products/index', [
             'products' => $products,
             'brands' => Brand::query()
-                ->whereHas('products', fn (Builder $query) => $query->available())
+                ->whereHas('products', fn (Builder $query) => $query->listed())
                 ->orderBy('name')
                 ->get(['id', 'name', 'slug']),
-            'storageOptions' => Product::query()
-                ->available()
-                ->distinct()
-                ->orderBy('variant')
-                ->pluck('variant'),
+            'storageOptions' => $this->storageOptions(),
             'filters' => [
                 'brand' => $brandSlug !== '' ? $brandSlug : null,
                 'storage' => $storage !== '' ? $storage : null,
-                'min_price' => $minPrice,
-                'max_price' => $maxPrice,
-                'sort' => $sort,
+                'search' => $search !== '' ? $search : null,
+                'ready' => $readyOnly,
             ],
         ]);
     }
@@ -83,20 +67,52 @@ class CatalogController extends Controller
      */
     public function show(Product $product): Response
     {
-        if ($product->status->isLocked() || $product->is_hidden) {
+        if (! $product->status->isListed() || $product->is_hidden) {
             throw new NotFoundHttpException;
         }
 
         return Inertia::render('products/show', [
             'product' => $product->load('brand:id,name,slug'),
             'relatedProducts' => Product::query()
-                ->available()
-                ->where('is_hidden', false)
+                ->listed()
                 ->whereBelongsTo($product->brand)
                 ->whereKeyNot($product->id)
                 ->with('brand:id,name')
                 ->take(4)
                 ->get(),
         ]);
+    }
+
+    /**
+     * The storage sizes in stock, smallest first.
+     *
+     * @return list<string>
+     */
+    private function storageOptions(): array
+    {
+        return array_values(
+            Product::query()
+                ->listed()
+                ->pluck('variant')
+                ->map(fn (string $variant): string => Str::before($variant, ' · '))
+                ->unique()
+                ->sortBy(fn (string $size): int => $this->gigabytes($size))
+                ->all(),
+        );
+    }
+
+    /**
+     * The last size named in a label, so "8 GB / 256 GB" sorts by its storage.
+     */
+    private function gigabytes(string $size): int
+    {
+        preg_match_all('/(\d+)\s*(TB|GB)/i', $size, $matches, PREG_SET_ORDER);
+        $last = end($matches);
+
+        if ($last === false) {
+            return 0;
+        }
+
+        return (int) $last[1] * (strtoupper($last[2]) === 'TB' ? 1024 : 1);
     }
 }

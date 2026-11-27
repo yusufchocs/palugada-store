@@ -6,13 +6,13 @@ import {
     updateStatus,
 } from '@/actions/App/Http/Controllers/Admin/ProductController';
 import ArchiveUnitDialog from '@/components/archive-unit-dialog';
+import DeleteUnitDialog from '@/components/delete-unit-dialog';
 import { button } from '@/components/button-styles';
 import EmptyState from '@/components/empty-state';
 import { fieldClass } from '@/components/form-field';
 import Pagination from '@/components/pagination';
 import imageIcon from '@/images/design/image.svg';
 import AdminLayout from '@/layouts/admin-layout';
-import { formatShortPriceRange } from '@/lib/format';
 import type { Paginated, Product, SelectOption } from '@/types';
 import { Form, Head, Link, router } from '@inertiajs/react';
 import { useState } from 'react';
@@ -112,7 +112,6 @@ export default function ProductIndex({
                                 {[
                                     'Unit',
                                     'IMEI',
-                                    'Kisaran Harga',
                                     'Status',
                                     'Unggulan',
                                     'Aksi',
@@ -128,7 +127,10 @@ export default function ProductIndex({
                         </thead>
                         <tbody className="divide-y divide-border">
                             {products.data.map((product) => (
-                                <tr key={product.id}>
+                                <tr
+                                    key={product.id}
+                                    className="transition-colors hover:bg-canvas/60"
+                                >
                                     <td className={cell}>
                                         <div className="flex items-center gap-3">
                                             <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[10px] bg-canvas">
@@ -147,7 +149,7 @@ export default function ProductIndex({
                                             </span>
                                             <div>
                                                 <p className="font-semibold">
-                                                    {product.model_name}
+                                                    {product.name}
                                                 </p>
                                                 <p className="text-xs text-muted">
                                                     {product.brand?.name} ·{' '}
@@ -157,17 +159,11 @@ export default function ProductIndex({
                                         </div>
                                     </td>
                                     <td className={cell}>{product.imei}</td>
-                                    <td className={`${cell} font-semibold`}>
-                                        {formatShortPriceRange(
-                                            product.price_min,
-                                            product.price_max,
-                                        )}
-                                    </td>
                                     <td className={cell}>
                                         {/* Choosing "Booking" here is how a unit gets booked. */}
                                         <select
                                             value={product.status}
-                                            aria-label={`Status ${product.model_name} ${product.variant}`}
+                                            aria-label={`Status ${product.name} ${product.variant}`}
                                             onChange={(event) =>
                                                 router.patch(
                                                     updateStatus.url(
@@ -202,11 +198,15 @@ export default function ProductIndex({
                                             <button
                                                 type="submit"
                                                 role="switch"
+                                                disabled={
+                                                    product.status === 'SOLD' &&
+                                                    !product.is_featured
+                                                }
                                                 aria-checked={
                                                     product.is_featured
                                                 }
-                                                aria-label={`Unggulan ${product.model_name}`}
-                                                className="flex items-center gap-2"
+                                                aria-label={`Unggulan ${product.name}`}
+                                                className="flex items-center gap-2 disabled:cursor-not-allowed disabled:opacity-50"
                                             >
                                                 <span
                                                     className={`flex h-5 w-9 rounded-full p-0.5 transition ${
@@ -239,7 +239,12 @@ export default function ProductIndex({
                                             >
                                                 Ubah
                                             </Link>
-                                            <ArchiveUnitDialog
+                                            {product.status !== 'SOLD' && (
+                                                <ArchiveUnitDialog
+                                                    product={product}
+                                                />
+                                            )}
+                                            <DeleteUnitDialog
                                                 product={product}
                                             />
                                         </div>

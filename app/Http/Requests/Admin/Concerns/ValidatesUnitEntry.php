@@ -42,6 +42,28 @@ trait ValidatesUnitEntry
     }
 
     /**
+     * The storefront reads the storage size and the color from this one value,
+     * so both must be filled in: "128 GB · Black".
+     *
+     * @return array<int, string>
+     */
+    protected function variantRules(): array
+    {
+        return ['required', 'string', 'max:100', 'regex:/^[^·]*[^·\s][^·]* · .*\S.*$/u'];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    protected function variantMessages(): array
+    {
+        return [
+            'variant.required' => 'Isi penyimpanan dan warna unit.',
+            'variant.regex' => 'Isi penyimpanan dan warna unit.',
+        ];
+    }
+
+    /**
      * Rules for one uploaded photo, capped at what PHP will accept.
      *
      * @return array<int, mixed>
@@ -60,15 +82,11 @@ trait ValidatesUnitEntry
         $tooBig = "Foto terlalu besar. Ukuran maksimal {$limit} MB per foto.";
         $wrongType = 'File harus berupa foto JPG, PNG, atau WebP.';
 
-        $messages = [];
-
-        foreach (['images.*', 'gallery_files.*', 'main_image_file'] as $field) {
-            $messages["{$field}.uploaded"] = $tooBig;
-            $messages["{$field}.max"] = $tooBig;
-            $messages["{$field}.image"] = $wrongType;
-            $messages["{$field}.mimes"] = $wrongType;
-        }
-
-        return $messages;
+        return [
+            'images.*.uploaded' => $tooBig,
+            'images.*.max' => $tooBig,
+            'images.*.image' => $wrongType,
+            'images.*.mimes' => $wrongType,
+        ];
     }
 }

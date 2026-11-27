@@ -8,5 +8,6 @@ export type StoreProfile = {
     email: string | null;
     address: string;
     maps_embed_url: string | null;
+    maps_url: string | null;
     opening_hours: string;
 };

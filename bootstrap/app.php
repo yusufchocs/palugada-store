@@ -28,6 +28,10 @@ return Application::configure(basePath: dirname(__DIR__))
             AddLinkHeadersForPreloadedAssets::class,
         ]);
 
+        // A tunnel running on this machine terminates HTTPS and forwards to the
+        // app. Only a proxy on this machine is believed.
+        $middleware->trustProxies(at: ['127.0.0.1', '::1']);
+
         $middleware->redirectGuestsTo(fn (): string => route('login'));
 
         $middleware->redirectUsersTo(fn (): string => route('admin.dashboard'));

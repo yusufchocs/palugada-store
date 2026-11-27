@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Enums\UnitStatus;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Admin\DestroyProductRequest;
 use App\Http\Requests\Admin\StoreProductRequest;
 use App\Http\Requests\Admin\UpdateProductRequest;
 use App\Http\Requests\Admin\UpdateProductStatusRequest;
@@ -25,7 +26,7 @@ class ProductController extends Controller
     /**
      * List the catalog with search and status filters.
      */
-    public function index(Request $request): Response
+    public function index(Request $request): Response|RedirectResponse
     {
         $search = trim((string) $request->string('search'));
         $statusStr = strtoupper(trim((string) $request->string('status')));
@@ -43,6 +44,11 @@ class ProductController extends Controller
             ->paginate(15)
             ->withQueryString()
             ->through(fn (Product $product): Product => $product->makeVisible('imei'));
+
+        // Archiving or deleting the only unit on the last page leaves it empty.
+        if ($products->isEmpty() && $products->currentPage() > 1) {
+            return redirect()->to($products->url($products->lastPage()));
+        }
 
         return Inertia::render('admin/products/index', [
             'products' => $products,
@@ -72,20 +78,8 @@ class ProductController extends Controller
     {
         $data = $request->validated();
 
-        /** @var UploadedFile|null $mainImageFile */
-        $mainImageFile = $request->file('main_image_file');
-
-        /** @var array<int, UploadedFile> $galleryFiles */
-        $galleryFiles = $request->file('gallery_files', []);
-
-        /** @var array<int, UploadedFile> $legacyImages */
-        $legacyImages = $request->file('images', []);
-        if ($legacyImages !== []) {
-            if ($mainImageFile === null && isset($legacyImages[0])) {
-                $mainImageFile = array_shift($legacyImages);
-            }
-            $galleryFiles = array_merge($galleryFiles, $legacyImages);
-        }
+        /** @var array<int, UploadedFile> $uploads */
+        $uploads = $request->file('images', []);
 
         $product = new Product($this->attributesFrom($data));
         $product->slug = Product::slugFor($data['name'], $data['variant'], $data['imei']);
@@ -93,15 +87,8 @@ class ProductController extends Controller
         $product->created_by_admin = $admin instanceof Admin ? $admin->id : null;
         $product->save();
 
-        // Store images in a per-device folder: products/{id}/
-        if ($mainImageFile !== null) {
-            $product->main_image = $this->storeImage($mainImageFile, $product->id);
-        }
-
-        if ($galleryFiles !== []) {
-            $product->gallery_images = $this->storeImages($galleryFiles, $product->id);
-        }
-
+        // Each unit keeps its photos in a folder of its own, named by its id.
+        $product->images = $this->storeImages($uploads, $product->id);
         $product->save();
 
         return redirect()
@@ -115,7 +102,7 @@ class ProductController extends Controller
     public function edit(Product $product): Response
     {
         return Inertia::render('admin/products/form', [
-            'product' => $product->load('brand:id,name')->makeVisible(['imei', 'cost_price']),
+            'product' => $product->load('brand:id,name')->makeVisible('imei'),
             ...$this->formOptions(),
         ]);
     }
@@ -127,49 +114,21 @@ class ProductController extends Controller
     {
         $data = $request->validated();
 
-        /** @var UploadedFile|null $mainImageFile */
-        $mainImageFile = $request->file('main_image_file');
-
         /** @var array<int, string> $kept */
-        $kept = $data['kept_gallery_images'] ?? $data['kept_images'] ?? [];
+        $kept = array_values($data['kept_images'] ?? []);
 
-        /** @var array<int, UploadedFile> $newGalleryFiles */
-        $newGalleryFiles = $request->file('gallery_files', []);
+        /** @var array<int, UploadedFile> $uploads */
+        $uploads = $request->file('images', []);
 
-        /** @var array<int, UploadedFile> $legacyImages */
-        $legacyImages = $request->file('images', []);
-        if ($legacyImages !== []) {
-            if ($mainImageFile === null && $kept === [] && isset($legacyImages[0])) {
-                $mainImageFile = array_shift($legacyImages);
-            }
-            $newGalleryFiles = array_merge($newGalleryFiles, $legacyImages);
-        }
-
-        $allOld = $product->images;
-        $removed = array_values(array_diff($allOld, $kept));
+        $removed = array_values(array_diff($product->images, $kept));
 
         $product->fill($this->attributesFrom($data));
-        $product->slug = Product::slugFor($data['name'], $data['variant'], $data['imei']);
-
-        // Handle main image replacement
-        if ($mainImageFile !== null) {
-            if ($product->main_image !== null && ! in_array($product->main_image, $kept, true)) {
-                $this->deleteImages([$product->main_image]);
-            }
-            $product->main_image = $this->storeImage($mainImageFile, $product->id);
-            $product->gallery_images = [...$kept, ...$this->storeImages($newGalleryFiles, $product->id)];
-        } else {
-            // Pick main image from kept images if old main was removed
-            if ($product->main_image === null || ! in_array($product->main_image, $kept, true)) {
-                $product->main_image = array_shift($kept);
-            } else {
-                $kept = array_values(array_diff($kept, [$product->main_image]));
-            }
-            $product->gallery_images = [...$kept, ...$this->storeImages($newGalleryFiles, $product->id)];
-        }
-
+        $product->slug = Product::slugFor($data['name'], $data['variant'], $data['imei'], $product->id);
+        // The first photo in this list is the one the catalog shows.
+        $product->images = [...$kept, ...$this->storeImages($uploads, $product->id)];
         $product->save();
 
+        // Only after the save: a failed update must not lose any photo.
         $this->deleteImages($removed);
 
         return redirect()
@@ -182,6 +141,10 @@ class ProductController extends Controller
      */
     public function toggleFeatured(Product $product): RedirectResponse
     {
+        if ($product->status === UnitStatus::Sold && ! $product->is_featured) {
+            return back()->with('status', "Unit {$product->name} sudah terjual, jadi tidak bisa dijadikan unggulan.");
+        }
+
         $product->update(['is_featured' => ! $product->is_featured]);
 
         return back()->with('status', $product->is_featured
@@ -197,28 +160,51 @@ class ProductController extends Controller
     {
         $status = UnitStatus::from((string) $request->validated('status'));
 
-        $product->update(['status' => $status]);
+        $product->update([
+            'status' => $status,
+            // A sold unit has left the store, so it stops being featured.
+            ...($status === UnitStatus::Sold ? ['is_featured' => false] : []),
+        ]);
 
         return back()->with('status', match ($status) {
-            UnitStatus::Booking => "Unit {$product->name} dibooking dan disembunyikan dari katalog.",
+            UnitStatus::Booking => "Unit {$product->name} dibooking. Di katalog tertulis Tidak Ready.",
             UnitStatus::Sold => "Unit {$product->name} ditandai terjual.",
             UnitStatus::Available => "Unit {$product->name} tersedia lagi di katalog.",
         });
     }
 
     /**
-     * Archive a unit (mark as sold). Units are never deleted.
+     * Archive a unit: it is marked as sold and leaves the storefront, but its
+     * record and photos are kept.
      */
-    public function destroy(Product $product): RedirectResponse
+    public function archive(Product $product): RedirectResponse
     {
         $product->update([
             'status' => UnitStatus::Sold,
             'is_featured' => false,
         ]);
 
-        return redirect()
-            ->route('admin.products.index')
+        return back(fallback: route('admin.products.index'))
             ->with('status', "Unit {$product->name} diarsipkan.");
+    }
+
+    /**
+     * Delete a unit and its photos for good. The request carries a typed
+     * confirmation, so a stray click cannot do this.
+     */
+    public function destroy(DestroyProductRequest $request, Product $product): RedirectResponse
+    {
+        $photos = $product->images;
+        $directory = $product->imagesDirectory();
+
+        // The record goes first: if that fails, the photos must survive.
+        $product->delete();
+
+        $this->deleteImages($photos);
+        Storage::disk(Product::imagesDisk())->deleteDirectory($directory);
+
+        return back(fallback: route('admin.products.index'))
+            ->with('status', "Unit {$product->name} dihapus permanen.");
     }
 
     /**
@@ -229,14 +215,11 @@ class ProductController extends Controller
      */
     private function attributesFrom(array $data): array
     {
-        return [
+        $attributes = [
             'brand_id' => $data['brand_id'],
             'name' => $data['name'],
             'imei' => $data['imei'],
             'variant' => $data['variant'],
-            'cost_price' => $data['cost_price'],
-            'price_min' => $data['price_min'],
-            'price_max' => $data['price_max'],
             'battery_health' => $data['battery_health'] ?? null,
             'icloud_status' => $data['icloud_status'] ?? 'Aman · sudah logout',
             'region' => $data['region'] ?? 'Indonesia (PA/A)',
@@ -249,10 +232,16 @@ class ProductController extends Controller
             'qc_checklist' => array_values($data['qc_checklist'] ?? []),
             'qc_notes' => $data['qc_notes'] ?? null,
             'warranty_days' => $data['warranty_days'],
-            'is_featured' => $data['is_featured'],
-            'is_hidden' => $data['is_hidden'] ?? false,
+            'is_featured' => $data['status'] !== UnitStatus::Sold->value && $data['is_featured'],
             'status' => $data['status'],
         ];
+
+        // The form has no such field, so an edit must leave the stored value alone.
+        if (array_key_exists('is_hidden', $data)) {
+            $attributes['is_hidden'] = $data['is_hidden'] ?? false;
+        }
+
+        return $attributes;
     }
 
     /**

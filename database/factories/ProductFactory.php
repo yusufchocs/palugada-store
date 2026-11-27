@@ -26,7 +26,6 @@ class ProductFactory extends Factory
         ]);
         $variant = fake()->randomElement(['64 GB · Hitam', '128 GB · Putih', '256 GB · Biru', '128 GB · Hitam']);
         $imei = (string) fake()->unique()->numerify('35############');
-        $costPrice = fake()->numberBetween(1_500_000, 9_000_000);
 
         return [
             'brand_id' => Brand::factory(),
@@ -34,9 +33,6 @@ class ProductFactory extends Factory
             'slug' => Str::slug(implode(' ', [$name, $variant, Str::substr($imei, -4)])),
             'variant' => $variant,
             'imei' => $imei,
-            'cost_price' => $costPrice,
-            'price_min' => $priceMin = $costPrice + fake()->numberBetween(300_000, 1_500_000),
-            'price_max' => $priceMin + fake()->numberBetween(100_000, 500_000),
             'battery_health' => fake()->numberBetween(80, 100),
             'icloud_status' => 'Aman · sudah logout',
             'region' => 'Indonesia (PA/A)',
@@ -77,16 +73,6 @@ class ProductFactory extends Factory
         ]);
     }
 
-    public function pendingPayment(): static
-    {
-        return $this->booking();
-    }
-
-    public function booked(): static
-    {
-        return $this->booking();
-    }
-
     /**
      * Indicate that the unit has been handed over to the customer.
      */
@@ -95,10 +81,5 @@ class ProductFactory extends Factory
         return $this->state(fn (array $attributes): array => [
             'status' => UnitStatus::Sold,
         ]);
-    }
-
-    public function archived(): static
-    {
-        return $this->sold();
     }
 }

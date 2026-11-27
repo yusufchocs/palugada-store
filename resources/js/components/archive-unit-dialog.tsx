@@ -1,4 +1,4 @@
-import { destroy } from '@/actions/App/Http/Controllers/Admin/ProductController';
+import { archive as archiveUnit } from '@/actions/App/Http/Controllers/Admin/ProductController';
 import { button } from '@/components/button-styles';
 import Icon from '@/components/icon';
 import type { Product } from '@/types';
@@ -10,14 +10,18 @@ export default function ArchiveUnitDialog({ product }: { product: Product }) {
     const [archiving, setArchiving] = useState(false);
 
     function archive() {
-        router.delete(destroy.url(product.id), {
-            preserveScroll: true,
-            onStart: () => setArchiving(true),
-            onFinish: () => {
-                setArchiving(false);
-                dialog.current?.close();
+        router.patch(
+            archiveUnit.url(product.id),
+            {},
+            {
+                preserveScroll: true,
+                onStart: () => setArchiving(true),
+                onFinish: () => {
+                    setArchiving(false);
+                    dialog.current?.close();
+                },
             },
-        });
+        );
     }
 
     return (
@@ -31,14 +35,14 @@ export default function ArchiveUnitDialog({ product }: { product: Product }) {
             </button>
             <dialog
                 ref={dialog}
-                aria-label={`Arsipkan ${product.model_name}`}
-                className="m-auto w-[calc(100%-2rem)] max-w-md rounded-[18px] bg-white p-6 text-left whitespace-normal backdrop:bg-black/40"
+                aria-label={`Arsipkan ${product.name}`}
+                className="motion-dialog m-auto w-[calc(100%-2rem)] max-w-md rounded-[18px] bg-white p-6 text-left whitespace-normal backdrop:bg-black/40"
             >
                 <span className="flex h-11 w-11 items-center justify-center rounded-full bg-canvas text-ink">
                     <Icon name="box" />
                 </span>
                 <p className="mt-4 text-xl font-semibold text-ink">
-                    Arsipkan {product.model_name}?
+                    Arsipkan {product.name}?
                 </p>
                 <p className="mt-2 text-sm text-muted">
                     IMEI {product.imei}. Unit ditandai Terjual dan hilang dari

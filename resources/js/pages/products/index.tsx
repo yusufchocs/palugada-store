@@ -2,43 +2,23 @@ import { index } from '@/actions/App/Http/Controllers/CatalogController';
 import { button } from '@/components/button-styles';
 import EmptyState from '@/components/empty-state';
 import { fieldClass } from '@/components/form-field';
+import Icon from '@/components/icon';
 import Pagination from '@/components/pagination';
 import ProductCard from '@/components/product-card';
 import StorefrontLayout from '@/layouts/storefront-layout';
 import type { CatalogBrand, Paginated, Product } from '@/types';
 import { Head, Link, router } from '@inertiajs/react';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 type CatalogFilters = {
     brand: string | null;
     storage: string | null;
-    min_price: number | null;
-    max_price: number | null;
-    sort: string;
+    search: string | null;
+    ready: boolean;
 };
 
-const sortOptions = [
-    { value: 'newest', label: 'Paling baru masuk' },
-    { value: 'price_asc', label: 'Termurah' },
-    { value: 'price_desc', label: 'Termahal' },
-];
-
-function Filter({
-    label,
-    className = '',
-    children,
-}: {
-    label: string;
-    className?: string;
-    children: ReactNode;
-}) {
-    return (
-        <label className={`flex min-w-0 flex-col gap-1.5 ${className}`}>
-            <span className="text-sm font-medium text-ink">{label}</span>
-            {children}
-        </label>
-    );
-}
+/** How long to wait after the last keystroke before searching. */
+const SEARCH_DELAY = 350;
 
 export default function CatalogIndex({
     products,
@@ -51,27 +31,59 @@ export default function CatalogIndex({
     storageOptions: string[];
     filters: CatalogFilters;
 }) {
-    const [minPrice, setMinPrice] = useState(
-        filters.min_price?.toString() ?? '',
-    );
-    const [maxPrice, setMaxPrice] = useState(
-        filters.max_price?.toString() ?? '',
-    );
+    const [search, setSearch] = useState(filters.search ?? '');
+    const [loading, setLoading] = useState(false);
+    const typing = useRef<number>(undefined);
+
+    useEffect(() => () => window.clearTimeout(typing.current), []);
 
     function applyFilters(next: Record<string, string>) {
+        window.clearTimeout(typing.current);
+
+        const query = {
+            brand: filters.brand ?? '',
+            storage: filters.storage ?? '',
+            search,
+            ready: filters.ready ? '1' : '',
+            ...next,
+        };
+
         router.get(
             index.url(),
+            // Empty filters stay out of the address bar.
+            Object.fromEntries(
+                Object.entries(query).filter(([, value]) => value !== ''),
+            ),
             {
-                brand: filters.brand ?? '',
-                storage: filters.storage ?? '',
-                min_price: minPrice,
-                max_price: maxPrice,
-                sort: filters.sort,
-                ...next,
+                preserveState: true,
+                preserveScroll: true,
+                replace: true,
+                // The grid rearranges with a transition; typing stays instant.
+                viewTransition: !('search' in next),
+                onStart: () => setLoading(true),
+                onFinish: () => setLoading(false),
             },
-            { preserveState: true, preserveScroll: true, replace: true },
         );
     }
+
+    function type(value: string) {
+        setSearch(value);
+        window.clearTimeout(typing.current);
+        typing.current = window.setTimeout(
+            () => applyFilters({ search: value }),
+            SEARCH_DELAY,
+        );
+    }
+
+    const brandChips = [
+        { label: 'Semua', value: '' },
+        { label: 'Semua Android', value: 'android' },
+        ...brands.map((brand) => ({ label: brand.name, value: brand.slug })),
+    ];
+
+    const filtered = Boolean(
+        filters.brand || filters.storage || filters.search || filters.ready,
+    );
 
     return (
         <StorefrontLayout>
@@ -84,108 +96,154 @@ export default function CatalogIndex({
                 <h1 className="mt-2 text-3xl font-semibold tracking-tight text-ink md:text-5xl">
                     Perangkat pilihan, siap menemani.
                 </h1>
-                <p className="mt-3 text-base text-muted md:text-lg">
-                    {products.total} unit terinspeksi. Harga berupa kisaran,
-                    harga pasti lewat chat admin di WhatsApp.
+                <p
+                    aria-live="polite"
+                    className="mt-3 text-base text-muted md:text-lg"
+                >
+                    {products.total} unit terinspeksi.
                 </p>
 
-                <div className="mt-8 grid grid-cols-2 gap-3 rounded-[18px] bg-canvas p-4 lg:grid-cols-5">
-                    <Filter label="Brand">
-                        <select
-                            value={filters.brand ?? ''}
-                            onChange={(event) =>
-                                applyFilters({ brand: event.target.value })
-                            }
-                            className={fieldClass}
+                <div className="mt-8 rounded-[18px] bg-canvas p-4">
+                    <div className="flex flex-col gap-3 md:flex-row md:items-center">
+                        <form
+                            role="search"
+                            onSubmit={(event) => {
+                                event.preventDefault();
+                                applyFilters({ search });
+                            }}
+                            className="relative flex-1"
                         >
-                            <option value="">Semua brand</option>
-                            <option value="android">Semua Android</option>
-                            {brands.map((brand) => (
-                                <option key={brand.id} value={brand.slug}>
-                                    {brand.name}
-                                </option>
-                            ))}
-                        </select>
-                    </Filter>
+                            <Icon
+                                name="search"
+                                className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-muted"
+                            />
+                            <input
+                                type="search"
+                                value={search}
+                                onChange={(event) => type(event.target.value)}
+                                placeholder="Cari model, misalnya iPhone 13"
+                                aria-label="Cari model"
+                                className={`${fieldClass} pl-10`}
+                            />
+                        </form>
 
-                    <Filter label="RAM / Storage">
                         <select
+                            aria-label="Penyimpanan"
                             value={filters.storage ?? ''}
                             onChange={(event) =>
                                 applyFilters({ storage: event.target.value })
                             }
-                            className={fieldClass}
+                            className={`${fieldClass} md:w-60`}
                         >
-                            <option value="">Semua</option>
+                            <option value="">Semua penyimpanan</option>
                             {storageOptions.map((option) => (
                                 <option key={option} value={option}>
                                     {option}
                                 </option>
                             ))}
                         </select>
-                    </Filter>
 
-                    <Filter label="Harga minimum">
-                        <input
-                            type="number"
-                            min={0}
-                            step="100000"
-                            inputMode="numeric"
-                            placeholder="Rp 0"
-                            value={minPrice}
-                            onChange={(event) =>
-                                setMinPrice(event.target.value)
+                        <button
+                            type="button"
+                            role="switch"
+                            aria-checked={filters.ready}
+                            onClick={() =>
+                                applyFilters({
+                                    ready: filters.ready ? '' : '1',
+                                })
                             }
-                            onBlur={() => applyFilters({})}
-                            className={fieldClass}
-                        />
-                    </Filter>
-
-                    <Filter label="Harga maksimum">
-                        <input
-                            type="number"
-                            min={0}
-                            step="100000"
-                            inputMode="numeric"
-                            placeholder="Tanpa batas"
-                            value={maxPrice}
-                            onChange={(event) =>
-                                setMaxPrice(event.target.value)
-                            }
-                            onBlur={() => applyFilters({})}
-                            className={fieldClass}
-                        />
-                    </Filter>
-
-                    <Filter
-                        label="Urutkan"
-                        className="col-span-2 lg:col-span-1"
-                    >
-                        <select
-                            value={filters.sort}
-                            onChange={(event) =>
-                                applyFilters({ sort: event.target.value })
-                            }
-                            className={fieldClass}
+                            className="flex items-center gap-2.5 self-start py-1 text-sm font-semibold text-ink md:self-auto md:px-2"
                         >
-                            {sortOptions.map((option) => (
-                                <option key={option.value} value={option.value}>
-                                    {option.label}
-                                </option>
-                            ))}
-                        </select>
-                    </Filter>
+                            <span
+                                className={`flex h-6 w-11 rounded-full p-0.5 transition-colors duration-300 ${
+                                    filters.ready
+                                        ? 'bg-primary'
+                                        : 'bg-border-input'
+                                }`}
+                            >
+                                <span
+                                    className={`h-5 w-5 rounded-full bg-white shadow transition-transform duration-300 ease-glide ${
+                                        filters.ready ? 'translate-x-5' : ''
+                                    }`}
+                                />
+                            </span>
+                            Hanya yang ready
+                        </button>
+                    </div>
+
+                    <div
+                        role="group"
+                        aria-label="Brand"
+                        className="-mx-4 mt-3 flex [scrollbar-width:none] gap-2 overflow-x-auto px-4 pb-1"
+                    >
+                        {brandChips.map((chip) => {
+                            const active = (filters.brand ?? '') === chip.value;
+
+                            return (
+                                <button
+                                    key={chip.value}
+                                    type="button"
+                                    aria-pressed={active}
+                                    onClick={() =>
+                                        applyFilters({ brand: chip.value })
+                                    }
+                                    className="relative isolate h-9 shrink-0 rounded-full px-4 text-sm font-semibold transition-transform active:scale-95"
+                                >
+                                    <span className="absolute inset-0 -z-10 rounded-full border border-border-input bg-white" />
+                                    {active && (
+                                        <span
+                                            style={{
+                                                viewTransitionName:
+                                                    'brand-chip',
+                                            }}
+                                            className="absolute inset-0 -z-10 rounded-full bg-primary"
+                                        />
+                                    )}
+                                    <span
+                                        style={
+                                            active
+                                                ? {
+                                                      viewTransitionName:
+                                                          'brand-chip-label',
+                                                  }
+                                                : undefined
+                                        }
+                                        className={
+                                            active ? 'text-white' : 'text-ink'
+                                        }
+                                    >
+                                        {chip.label}
+                                    </span>
+                                </button>
+                            );
+                        })}
+                    </div>
                 </div>
 
-                <div className="mt-6">
+                {filtered && (
+                    <Link
+                        href={index.url()}
+                        onClick={() => setSearch('')}
+                        className="mt-4 inline-flex animate-fade items-center gap-1.5 text-sm font-semibold text-primary hover:text-primary-hover"
+                    >
+                        <Icon name="close" className="h-4 w-4" />
+                        Hapus semua filter
+                    </Link>
+                )}
+
+                <div
+                    aria-busy={loading}
+                    className={`mt-6 transition-opacity duration-200 ${loading ? 'opacity-50' : ''}`}
+                >
                     {products.data.length === 0 ? (
                         <EmptyState
                             icon="search"
                             title="Tidak ada unit yang cocok."
-                            description="Coba longgarkan pilihan filter Anda."
+                            description="Coba kata kunci lain atau longgarkan pilihan filter."
                         >
                             <Link
                                 href={index.url()}
+                                onClick={() => setSearch('')}
                                 className={button('secondary')}
                             >
                                 Hapus filter

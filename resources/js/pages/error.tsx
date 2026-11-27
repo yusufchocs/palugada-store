@@ -16,8 +16,7 @@ const copies: Record<number, ErrorCopy> = {
     404: {
         icon: 'search',
         title: 'Halaman tidak ditemukan',
-        description:
-            'Unit ini mungkin sudah dibooking pembeli lain, atau tautannya salah.',
+        description: 'Unit ini mungkin sudah terjual, atau tautannya salah.',
     },
     419: {
         icon: 'clock',
@@ -57,7 +56,7 @@ export default function ErrorPage({ status }: { status: number }) {
                         alt=""
                         className="h-7 w-7 rounded-full object-cover"
                     />
-                    <span className="text-xl font-semibold">PaluGada</span>
+                    <span className="text-xl font-semibold">Palugada</span>
                 </Link>
             </header>
 

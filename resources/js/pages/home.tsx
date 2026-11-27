@@ -1,11 +1,10 @@
 import { index as catalogIndex } from '@/actions/App/Http/Controllers/CatalogController';
 import { button } from '@/components/button-styles';
 import EmptyState from '@/components/empty-state';
+import Hero from '@/components/hero';
+import Reveal from '@/components/reveal';
 import ProductCard from '@/components/product-card';
 import SectionHeading from '@/components/section-heading';
-import circle from '@/images/design/banner-circle.svg';
-import banner from '@/images/design/banner.png';
-import instagramIcon from '@/images/design/button-instagram.svg';
 import mapPinButtonIcon from '@/images/design/button-map-pin.svg';
 import whatsappButtonIcon from '@/images/design/button-whatsapp.svg';
 import categoryAndroid from '@/images/design/category-android.png';
@@ -89,54 +88,7 @@ export default function Home({
         <StorefrontLayout>
             <Head title="Beranda" />
 
-            <section className="relative overflow-hidden bg-canvas">
-                <img
-                    src={circle}
-                    alt=""
-                    className="pointer-events-none absolute top-0 -left-80 hidden lg:block"
-                />
-                <img
-                    src={circle}
-                    alt=""
-                    className="pointer-events-none absolute -top-52 -right-72 hidden lg:block"
-                />
-                <div className="relative mx-auto grid max-w-[1440px] items-center lg:h-[420px] lg:grid-cols-[1.3fr_1fr]">
-                    <img
-                        src={banner}
-                        alt="Empat iPhone dalam warna berbeda"
-                        className="h-56 w-full object-cover lg:h-[420px]"
-                    />
-                    <div className="px-4 py-6 sm:px-6 lg:px-0 lg:py-0">
-                        <h1 className="max-w-[620px] text-3xl font-semibold tracking-tight text-ink md:text-5xl md:leading-[52px]">
-                            TENTUKAN HANDPHONE TERBAIK KAMU
-                        </h1>
-                        <div className="mt-5 grid grid-cols-2 gap-3 sm:flex sm:flex-wrap lg:mt-7">
-                            <Link
-                                href={catalogIndex.url()}
-                                className={`${button('primary', 'large')} col-span-2`}
-                            >
-                                Lihat Produk
-                            </Link>
-                            <a
-                                href="#lokasi"
-                                className={`${button('secondary', 'large')} whitespace-nowrap max-sm:px-3`}
-                            >
-                                Lokasi Toko
-                                <img src={mapPinButtonIcon} alt="" />
-                            </a>
-                            <a
-                                href={store.instagram}
-                                target="_blank"
-                                rel="noreferrer noopener"
-                                className={`${button('secondary', 'large')} whitespace-nowrap max-sm:px-3`}
-                            >
-                                Instagram
-                                <img src={instagramIcon} alt="" />
-                            </a>
-                        </div>
-                    </div>
-                </div>
-            </section>
+            <Hero />
 
             <section className={`${container} pt-14 pb-8 md:pt-24 md:pb-12`}>
                 <SectionHeading
@@ -144,15 +96,15 @@ export default function Home({
                     title="Belanja per kategori."
                     link={{ href: catalogIndex.url(), label: 'Lihat katalog' }}
                 />
-                <ul className="mt-8 flex gap-6 overflow-x-auto md:mt-10 md:grid md:grid-cols-5">
-                    {categories.map((category) => {
+                <ul className="mt-8 flex gap-6 overflow-x-auto overflow-y-hidden md:mt-10 md:grid md:grid-cols-5 md:overflow-visible">
+                    {categories.map((category, position) => {
                         const content = (
                             <>
                                 <img
                                     src={category.image}
                                     alt=""
                                     loading="lazy"
-                                    className="h-16 w-24 object-contain md:h-28 md:w-44"
+                                    className="h-16 w-24 object-contain transition-[scale,translate] duration-500 ease-glide group-hover:-translate-y-2 group-hover:scale-110 md:h-28 md:w-full md:max-w-44"
                                 />
                                 <span className="text-sm font-semibold text-ink">
                                     {category.label}
@@ -160,33 +112,37 @@ export default function Home({
                             </>
                         );
                         const tile =
-                            'flex flex-col items-center gap-3.5 rounded-[18px] py-3 transition hover:bg-canvas';
+                            'group flex flex-col items-center gap-3.5 rounded-[18px] py-3 transition hover:bg-canvas active:scale-[0.97]';
 
                         return (
                             <li key={category.label} className="shrink-0">
-                                {category.brand ? (
-                                    <Link
-                                        href={catalogIndex.url({
-                                            query: { brand: category.brand },
-                                        })}
-                                        className={tile}
-                                    >
-                                        {content}
-                                    </Link>
-                                ) : (
-                                    <a
-                                        href={whatsappUrl(
-                                            store.whatsapp,
-                                            `Halo PaluGada, apakah ada ${category.label} yang tersedia?`,
-                                        )}
-                                        target="_blank"
-                                        rel="noreferrer noopener"
-                                        aria-label={`Tanya ketersediaan ${category.label} via WhatsApp`}
-                                        className={tile}
-                                    >
-                                        {content}
-                                    </a>
-                                )}
+                                <Reveal delay={position * 70}>
+                                    {category.brand ? (
+                                        <Link
+                                            href={catalogIndex.url({
+                                                query: {
+                                                    brand: category.brand,
+                                                },
+                                            })}
+                                            className={tile}
+                                        >
+                                            {content}
+                                        </Link>
+                                    ) : (
+                                        <a
+                                            href={whatsappUrl(
+                                                store.whatsapp,
+                                                `Halo Palugada, apakah ada ${category.label} yang tersedia?`,
+                                            )}
+                                            target="_blank"
+                                            rel="noreferrer noopener"
+                                            aria-label={`Tanya ketersediaan ${category.label} via WhatsApp`}
+                                            className={tile}
+                                        >
+                                            {content}
+                                        </a>
+                                    )}
+                                </Reveal>
                             </li>
                         );
                     })}
@@ -196,40 +152,45 @@ export default function Home({
             <section className={`${container} pt-8 pb-14 md:pt-12 md:pb-24`}>
                 <SectionHeading
                     eyebrow="Temukan Layanan"
-                    title="Layanan di gerai PaluGada."
+                    title="Layanan di gerai Palugada."
                 />
                 <div className="mt-8 grid gap-3 sm:grid-cols-2 md:mt-10 md:gap-6 lg:grid-cols-4">
-                    {services.map((service) => (
-                        <div
-                            key={service.title}
-                            className="flex flex-col items-start gap-3.5 rounded-[18px] border border-border p-5 md:p-6"
-                        >
-                            <img
-                                src={service.icon}
-                                alt=""
-                                className="h-6 w-6"
-                            />
-                            <div>
-                                <h3 className="text-base font-semibold text-ink">
-                                    {service.title}
-                                </h3>
-                                <p className="mt-1.5 text-sm text-muted">
-                                    {service.description}
-                                </p>
-                            </div>
+                    {services.map((service, position) => (
+                        <Reveal key={service.title} delay={position * 80}>
                             <a
                                 href={whatsappUrl(
                                     store.whatsapp,
-                                    `Halo PaluGada, saya mau tanya soal layanan ${service.title}.`,
+                                    `Halo Palugada, saya mau tanya soal layanan ${service.title}.`,
                                 )}
                                 target="_blank"
                                 rel="noreferrer noopener"
-                                className="mt-auto inline-flex items-center gap-0.5 pt-1 text-sm font-semibold text-primary hover:text-primary-hover"
+                                className="group flex h-full flex-col items-start gap-3.5 rounded-[18px] border border-border p-5 transition duration-300 ease-glide hover:border-primary hover:shadow-[0_16px_35px_rgba(0,0,0,0.07)] active:scale-[0.98] md:p-6"
                             >
-                                Tanya via WhatsApp
-                                <img src={chevronIcon} alt="" />
+                                <span className="flex h-11 w-11 items-center justify-center rounded-full bg-canvas transition duration-300 ease-glide group-hover:-rotate-12 group-hover:bg-white group-hover:ring-1 group-hover:ring-primary">
+                                    <img
+                                        src={service.icon}
+                                        alt=""
+                                        className="h-6 w-6"
+                                    />
+                                </span>
+                                <span>
+                                    <span className="block text-base font-semibold text-ink">
+                                        {service.title}
+                                    </span>
+                                    <span className="mt-1.5 block text-sm text-muted">
+                                        {service.description}
+                                    </span>
+                                </span>
+                                <span className="mt-auto inline-flex items-center gap-0.5 pt-1 text-sm font-semibold text-primary">
+                                    Tanya via WhatsApp
+                                    <img
+                                        src={chevronIcon}
+                                        alt=""
+                                        className="transition-transform duration-300 ease-glide group-hover:translate-x-1.5"
+                                    />
+                                </span>
                             </a>
-                        </div>
+                        </Reveal>
                     ))}
                 </div>
             </section>
@@ -237,8 +198,8 @@ export default function Home({
             <section className="bg-canvas py-14 md:py-24">
                 <div className={container}>
                     <SectionHeading
-                        eyebrow="PaluGada Pilihan"
-                        title="Temukan iPhone yang tepat."
+                        eyebrow="Palugada Pilihan"
+                        title="Temukan gadget yang tepat."
                         description="Setiap unit sudah diinspeksi sebelum dijual."
                         link={{
                             href: catalogIndex.url(),
@@ -256,12 +217,16 @@ export default function Home({
                             </div>
                         ) : (
                             <div className="grid grid-cols-2 gap-3 md:gap-6 lg:grid-cols-4">
-                                {featuredProducts.map((product) => (
-                                    <ProductCard
+                                {featuredProducts.map((product, position) => (
+                                    <Reveal
                                         key={product.id}
-                                        product={product}
-                                        badge="Pilihan"
-                                    />
+                                        delay={(position % 4) * 90}
+                                    >
+                                        <ProductCard
+                                            product={product}
+                                            badge="Pilihan"
+                                        />
+                                    </Reveal>
                                 ))}
                             </div>
                         )}
@@ -271,7 +236,7 @@ export default function Home({
 
             <section
                 id="lokasi"
-                className={`${container} scroll-mt-14 py-14 md:py-24`}
+                className={`${container} scroll-mt-20 py-14 md:py-24`}
             >
                 <SectionHeading
                     eyebrow="Lokasi Toko"
@@ -298,19 +263,32 @@ export default function Home({
                                 </div>
                             ))}
                         </dl>
-                        <a
-                            href={whatsappUrl(store.whatsapp)}
-                            target="_blank"
-                            rel="noreferrer noopener"
-                            className={`${button('primary', 'large')} mt-auto w-full`}
-                        >
-                            <img
-                                src={whatsappButtonIcon}
-                                alt=""
-                                className="h-5 w-5"
-                            />
-                            Chat Customer Care
-                        </a>
+                        <div className="mt-auto flex flex-col gap-3">
+                            <a
+                                href={whatsappUrl(store.whatsapp)}
+                                target="_blank"
+                                rel="noreferrer noopener"
+                                className={`${button('primary', 'large')} w-full`}
+                            >
+                                <img
+                                    src={whatsappButtonIcon}
+                                    alt=""
+                                    className="h-5 w-5"
+                                />
+                                Chat Customer Care
+                            </a>
+                            {store.maps_url && (
+                                <a
+                                    href={store.maps_url}
+                                    target="_blank"
+                                    rel="noreferrer noopener"
+                                    className={`${button('secondary', 'large')} w-full`}
+                                >
+                                    Petunjuk Arah
+                                    <img src={mapPinButtonIcon} alt="" />
+                                </a>
+                            )}
+                        </div>
                     </div>
 
                     <div className="min-h-[320px] overflow-hidden rounded-[18px] bg-canvas lg:min-h-[420px]">

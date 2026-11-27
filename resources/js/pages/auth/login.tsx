@@ -8,7 +8,7 @@ export default function Login() {
     return (
         <AuthLayout
             title="Masuk Admin"
-            description="Khusus pengelola toko PaluGada."
+            description="Khusus pengelola toko Palugada."
         >
             <Head title="Masuk Admin" />
 

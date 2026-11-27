@@ -4,10 +4,10 @@ import { index as productsIndex } from '@/actions/App/Http/Controllers/Admin/Pro
 import home from '@/actions/App/Http/Controllers/HomeController';
 import { button } from '@/components/button-styles';
 import Icon, { type IconName } from '@/components/icon';
-import Notice from '@/components/notice';
+import Toast from '@/components/toast';
 import logo from '@/images/design/logo.jpg';
 import { Form, Link, usePage } from '@inertiajs/react';
-import type { PropsWithChildren, ReactNode } from 'react';
+import { useState, type PropsWithChildren, type ReactNode } from 'react';
 
 type AdminLayoutProps = PropsWithChildren<{
     title: string;
@@ -22,6 +22,19 @@ export default function AdminLayout({
     const page = usePage();
     const admin = page.props.auth.admin;
     const flash = page.props.flash?.status ?? null;
+    // Each response brings a new flash object, so a repeated message such as
+    // booking the same unit twice is announced again.
+    const [announcement, setAnnouncement] = useState({
+        source: page.props.flash,
+        count: 0,
+    });
+
+    if (announcement.source !== page.props.flash) {
+        setAnnouncement({
+            source: page.props.flash,
+            count: announcement.count + 1,
+        });
+    }
     const currentUrl = page.url;
 
     const navigation: Array<{ label: string; href: string; icon: IconName }> = [
@@ -38,7 +51,7 @@ export default function AdminLayout({
             />
             <span>
                 <span className="block text-base font-semibold text-ink">
-                    PaluGada
+                    Palugada
                 </span>
                 <span className="block text-xs text-muted">Admin Portal</span>
             </span>
@@ -63,10 +76,15 @@ export default function AdminLayout({
                                 href={item.href}
                                 prefetch
                                 aria-current={active ? 'page' : undefined}
-                                className={`flex items-center gap-3 rounded-[12px] border px-3 py-2 text-sm ${
+                                style={
+                                    active
+                                        ? { viewTransitionName: 'admin-menu' }
+                                        : undefined
+                                }
+                                className={`flex items-center gap-3 rounded-[12px] border px-3 py-2 text-sm transition-colors ${
                                     active
                                         ? 'border-border bg-white font-semibold text-ink'
-                                        : 'border-transparent font-medium text-muted hover:text-ink'
+                                        : 'border-transparent font-medium text-muted hover:bg-white/60 hover:text-ink'
                                 }`}
                             >
                                 <Icon name={item.icon} />
@@ -161,14 +179,10 @@ export default function AdminLayout({
                         {actions}
                     </div>
 
-                    {flash && (
-                        <div className="mb-6">
-                            <Notice>{flash}</Notice>
-                        </div>
-                    )}
-
                     {children}
                 </main>
+
+                {flash && <Toast key={announcement.count} message={flash} />}
             </div>
         </div>
     );

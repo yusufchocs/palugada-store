@@ -15,7 +15,7 @@ class HomeController extends Controller
     {
         return Inertia::render('home', [
             'featuredProducts' => Product::query()
-                ->available()
+                ->listed()
                 ->featured()
                 ->with('brand:id,name')
                 ->latest('created_at')

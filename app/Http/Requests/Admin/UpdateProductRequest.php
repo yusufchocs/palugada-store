@@ -13,30 +13,6 @@ class UpdateProductRequest extends FormRequest
 {
     use ValidatesUnitEntry;
 
-    protected function prepareForValidation(): void
-    {
-        $merge = [];
-        if (! $this->has('name') && $this->has('model_name')) {
-            $merge['name'] = $this->input('model_name');
-        }
-        if (! $this->has('variant')) {
-            $ram = $this->input('ram_storage');
-            $color = $this->input('color');
-            if ($ram || $color) {
-                $merge['variant'] = trim(($ram ?? '').' · '.($color ?? ''), ' ·');
-            }
-        }
-        if (! $this->has('completeness') && $this->has('accessories')) {
-            $merge['completeness'] = $this->input('accessories');
-        }
-        if (! $this->has('kept_gallery_images') && $this->has('kept_images')) {
-            $merge['kept_gallery_images'] = $this->input('kept_images');
-        }
-        if ($merge !== []) {
-            $this->merge($merge);
-        }
-    }
-
     /**
      * Get the validation rules that apply to the request.
      *
@@ -50,16 +26,13 @@ class UpdateProductRequest extends FormRequest
         return [
             'brand_id' => ['required', 'integer', Rule::exists('brands', 'id')],
             'name' => ['required', 'string', 'max:150'],
-            'variant' => ['required', 'string', 'max:100'],
+            'variant' => $this->variantRules(),
             'imei' => [
                 'required',
                 'string',
                 'digits_between:14,16',
                 Rule::unique('products', 'imei')->ignore($productId),
             ],
-            'cost_price' => ['required', 'numeric', 'min:0', 'max:9999999999'],
-            'price_min' => ['required', 'numeric', 'min:0', 'max:9999999999', 'gte:cost_price'],
-            'price_max' => ['required', 'numeric', 'min:0', 'max:9999999999', 'gte:price_min'],
             'battery_health' => ['nullable', 'integer', 'between:0,100'],
             'icloud_status' => ['nullable', 'string', 'max:100'],
             'region' => ['nullable', 'string', 'max:100'],
@@ -76,13 +49,9 @@ class UpdateProductRequest extends FormRequest
             'is_featured' => ['required', 'boolean'],
             'is_hidden' => ['nullable', 'boolean'],
             'status' => ['required', Rule::enum(UnitStatus::class)],
-            'main_image_file' => ['nullable', ...$this->photoRules()],
-            'kept_gallery_images' => ['nullable', 'array', 'max:'.config('palugada.products.max_images')],
-            'kept_gallery_images.*' => ['string'],
             'kept_images' => ['nullable', 'array', 'max:'.config('palugada.products.max_images')],
-            'kept_images.*' => ['string', Rule::in($product instanceof Product ? ($product->images ?? []) : [])],
-            'gallery_files' => ['nullable', 'array', 'max:'.config('palugada.products.max_images')],
-            'gallery_files.*' => $this->photoRules(),
+            // Only this unit's own photos can be kept.
+            'kept_images.*' => ['string', 'distinct', Rule::in($product instanceof Product ? $product->images : [])],
             'images' => ['nullable', 'array', 'max:'.config('palugada.products.max_images')],
             'images.*' => $this->photoRules(),
         ];
@@ -96,11 +65,8 @@ class UpdateProductRequest extends FormRequest
         $validator->after(function (Validator $validator): void {
             $this->checkAppleCatalog($validator);
 
-            $kept = count((array) ($this->input('kept_gallery_images') ?? $this->input('kept_images') ?? []));
-            $uploaded = count((array) ($this->file('gallery_files') ?? $this->file('images') ?? []));
-            if ($this->hasFile('main_image_file')) {
-                $uploaded++;
-            }
+            $kept = count((array) $this->input('kept_images', []));
+            $uploaded = count((array) $this->file('images', []));
 
             // A unit entered before photos were required may be edited without
             // one, but a unit that has photos cannot lose the last of them.
@@ -135,9 +101,8 @@ class UpdateProductRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'price_min.gte' => 'Harga terendah tidak boleh di bawah harga modal.',
-            'price_max.gte' => 'Harga tertinggi tidak boleh di bawah harga terendah.',
             ...$this->photoMessages(),
+            ...$this->variantMessages(),
         ];
     }
 }

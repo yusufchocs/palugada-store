@@ -13,27 +13,6 @@ class StoreProductRequest extends FormRequest
 {
     use ValidatesUnitEntry;
 
-    protected function prepareForValidation(): void
-    {
-        $merge = [];
-        if (! $this->has('name') && $this->has('model_name')) {
-            $merge['name'] = $this->input('model_name');
-        }
-        if (! $this->has('variant')) {
-            $ram = $this->input('ram_storage');
-            $color = $this->input('color');
-            if ($ram || $color) {
-                $merge['variant'] = trim(($ram ?? '').' · '.($color ?? ''), ' ·');
-            }
-        }
-        if (! $this->has('completeness') && $this->has('accessories')) {
-            $merge['completeness'] = $this->input('accessories');
-        }
-        if ($merge !== []) {
-            $this->merge($merge);
-        }
-    }
-
     /**
      * Get the validation rules that apply to the request.
      *
@@ -44,11 +23,8 @@ class StoreProductRequest extends FormRequest
         return [
             'brand_id' => ['required', 'integer', Rule::exists('brands', 'id')],
             'name' => ['required', 'string', 'max:150'],
-            'variant' => ['required', 'string', 'max:100'],
+            'variant' => $this->variantRules(),
             'imei' => ['required', 'string', 'digits_between:14,16', Rule::unique('products', 'imei')],
-            'cost_price' => ['required', 'numeric', 'min:0', 'max:9999999999'],
-            'price_min' => ['required', 'numeric', 'min:0', 'max:9999999999', 'gte:cost_price'],
-            'price_max' => ['required', 'numeric', 'min:0', 'max:9999999999', 'gte:price_min'],
             'battery_health' => ['nullable', 'integer', 'between:0,100'],
             'icloud_status' => ['nullable', 'string', 'max:100'],
             'region' => ['nullable', 'string', 'max:100'],
@@ -65,9 +41,6 @@ class StoreProductRequest extends FormRequest
             'is_featured' => ['required', 'boolean'],
             'is_hidden' => ['nullable', 'boolean'],
             'status' => ['required', Rule::enum(UnitStatus::class)],
-            'main_image_file' => ['nullable', ...$this->photoRules()],
-            'gallery_files' => ['nullable', 'array', 'max:'.config('palugada.products.max_images')],
-            'gallery_files.*' => $this->photoRules(),
             'images' => ['nullable', 'array', 'max:'.config('palugada.products.max_images')],
             'images.*' => $this->photoRules(),
         ];
@@ -81,11 +54,7 @@ class StoreProductRequest extends FormRequest
         $validator->after(function (Validator $validator): void {
             $this->checkAppleCatalog($validator);
 
-            $hasMain = $this->hasFile('main_image_file');
-            $hasGallery = $this->hasFile('gallery_files');
-            $hasImages = $this->hasFile('images');
-
-            if (! $hasMain && ! $hasGallery && ! $hasImages && ! $validator->errors()->has('images.*')) {
+            if (! $this->hasFile('images') && ! $validator->errors()->has('images.*')) {
                 $validator->errors()->add('images', 'Unggah minimal satu foto kondisi asli unit.');
             }
         });
@@ -109,9 +78,8 @@ class StoreProductRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'price_min.gte' => 'Harga terendah tidak boleh di bawah harga modal.',
-            'price_max.gte' => 'Harga tertinggi tidak boleh di bawah harga terendah.',
             ...$this->photoMessages(),
+            ...$this->variantMessages(),
         ];
     }
 }

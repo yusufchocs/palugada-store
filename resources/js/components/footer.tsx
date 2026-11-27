@@ -11,7 +11,7 @@ import logo from '@/images/design/logo.jpg';
 import { whatsappUrl } from '@/lib/whatsapp';
 import { Link, usePage } from '@inertiajs/react';
 
-export default function Footer() {
+export default function Footer({ roomForBar = false }) {
     const { store } = usePage().props;
 
     const columns = [
@@ -30,7 +30,7 @@ export default function Footer() {
             ],
         },
         {
-            title: 'PaluGada',
+            title: 'Palugada',
             links: [
                 { label: 'Beranda', href: home.url() },
                 { label: 'Lokasi Toko', href: `${home.url()}#lokasi` },
@@ -56,7 +56,11 @@ export default function Footer() {
     ];
 
     return (
-        <footer className="rounded-t-[32px] border-t border-border bg-canvas px-4 pt-12 pb-8 sm:px-6 md:rounded-t-[56px] md:pt-16">
+        <footer
+            className={`rounded-t-[32px] border-t border-border bg-canvas px-4 pt-12 sm:px-6 md:rounded-t-[56px] md:pt-16 ${
+                roomForBar ? 'pb-24' : 'pb-8'
+            }`}
+        >
             <div className="mx-auto flex max-w-[1200px] flex-col items-center gap-10 md:gap-12">
                 <div className="flex flex-col items-center gap-2.5 text-center">
                     <img
@@ -72,7 +76,7 @@ export default function Footer() {
                     </p>
                 </div>
 
-                <div className="grid w-full grid-cols-2 gap-8 md:w-auto md:grid-cols-[180px_180px_300px] md:gap-24">
+                <div className="grid w-full grid-cols-2 gap-8 md:grid-cols-3 lg:w-auto lg:grid-cols-[180px_180px_300px] lg:gap-24">
                     {columns.map((column) => (
                         <div key={column.title}>
                             <p className="text-base font-semibold text-ink">
@@ -138,7 +142,7 @@ export default function Footer() {
                 </ul>
 
                 <p className="w-full border-t border-border-input pt-8 text-center text-xs font-medium text-muted">
-                    © 2026 PaluGada. Unit terverifikasi, layanan terpercaya.
+                    © 2026 Palugada. Unit terverifikasi, layanan terpercaya.
                 </p>
             </div>
         </footer>

@@ -6,7 +6,6 @@ import { button } from '@/components/button-styles';
 import EmptyState from '@/components/empty-state';
 import Icon, { type IconName } from '@/components/icon';
 import AdminLayout from '@/layouts/admin-layout';
-import { formatShortPriceRange } from '@/lib/format';
 import type { Product, UnitStatus } from '@/types';
 import { Head, Link, router } from '@inertiajs/react';
 
@@ -20,10 +19,26 @@ const statCards: Array<{
     key: keyof DashboardStats;
     label: string;
     icon: IconName;
+    status: UnitStatus;
 }> = [
-    { key: 'available_units', label: 'Unit Tersedia', icon: 'box' },
-    { key: 'booked_units', label: 'Unit Dibooking', icon: 'bookmark' },
-    { key: 'sold_units', label: 'Unit Terjual', icon: 'tag' },
+    {
+        key: 'available_units',
+        label: 'Unit Tersedia',
+        icon: 'box',
+        status: 'AVAILABLE',
+    },
+    {
+        key: 'booked_units',
+        label: 'Unit Dibooking',
+        icon: 'bookmark',
+        status: 'BOOKING',
+    },
+    {
+        key: 'sold_units',
+        label: 'Unit Terjual',
+        icon: 'tag',
+        status: 'SOLD',
+    },
 ];
 
 export default function AdminDashboard({
@@ -47,21 +62,30 @@ export default function AdminDashboard({
 
             <div className="grid gap-4 sm:grid-cols-3">
                 {statCards.map((card) => (
-                    <div
+                    <Link
                         key={card.key}
-                        className="rounded-[18px] border border-border p-5"
+                        href={productsIndex.url({
+                            query: { status: card.status },
+                        })}
+                        className="group rounded-[18px] border border-border p-5 transition duration-300 ease-glide hover:border-primary hover:shadow-[0_14px_30px_rgba(0,0,0,0.07)] active:scale-[0.98]"
                     >
-                        <span className="flex h-9 w-9 items-center justify-center rounded-full bg-canvas text-ink">
+                        <span className="flex h-9 w-9 items-center justify-center rounded-full bg-canvas text-ink transition-colors group-hover:bg-primary group-hover:text-white">
                             <Icon
                                 name={card.icon}
                                 className="h-[18px] w-[18px]"
                             />
                         </span>
-                        <p className="mt-4 text-sm text-muted">{card.label}</p>
-                        <p className="mt-1 text-2xl font-semibold">
+                        <span className="mt-4 block text-sm text-muted">
+                            {card.label}
+                        </span>
+                        <span className="mt-1 flex items-center justify-between text-2xl font-semibold">
                             {stats[card.key]}
-                        </p>
-                    </div>
+                            <Icon
+                                name="chevron-right"
+                                className="h-5 w-5 -translate-x-2 text-primary opacity-0 transition group-hover:translate-x-0 group-hover:opacity-100"
+                            />
+                        </span>
+                    </Link>
                 ))}
             </div>
 
@@ -94,18 +118,12 @@ export default function AdminDashboard({
                                 >
                                     <div>
                                         <p className="text-sm font-semibold">
-                                            {product.model_name}
+                                            {product.name}
                                         </p>
                                         <p className="text-xs text-muted">
                                             {product.brand?.name} ·{' '}
                                             {product.variant} · IMEI{' '}
                                             {product.imei}
-                                        </p>
-                                        <p className="mt-1 text-sm">
-                                            {formatShortPriceRange(
-                                                product.price_min,
-                                                product.price_max,
-                                            )}
                                         </p>
                                     </div>
                                     <div className="flex flex-wrap gap-2">

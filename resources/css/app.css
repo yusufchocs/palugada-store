@@ -4,10 +4,16 @@
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
 
 @theme {
+    /*
+     * SF Pro comes from the visitor's own device: it ships with Apple systems
+     * and its licence does not allow hosting it as a web font. Everyone else
+     * gets Inter, which is drawn very much like it.
+     */
     --font-sans:
-        'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
-        ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji',
-        'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
+        -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display',
+        'SF Pro', 'Inter', 'Segoe UI', Roboto, ui-sans-serif, system-ui,
+        sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol',
+        'Noto Color Emoji';
 
     /*
      * Tokens from the "desain palugada" Figma file. Neutrals carry the content,
@@ -26,4 +32,131 @@
     --color-border-grid: #e8e8ed;
     --color-photo-bg: #f5f5f7;
     --color-danger: #c4001a;
+}
+
+/*
+ * Motion. Everything here answers something the visitor did (opening a page, a
+ * unit, a menu, a dialog) apart from the one entrance of the home banner.
+ */
+@theme {
+    --ease-glide: cubic-bezier(0.22, 1, 0.36, 1);
+
+    --animate-rise: rise 0.7s var(--ease-glide) both;
+    --animate-slide-in: slide-in 0.9s var(--ease-glide) both;
+    --animate-fade: fade 0.35s ease-out both;
+    --animate-pop: pop 0.3s var(--ease-glide) both;
+    --animate-ping-soft: ping-soft 2s ease-out infinite;
+
+    @keyframes rise {
+        from {
+            opacity: 0;
+            translate: 0 18px;
+        }
+    }
+
+    @keyframes slide-in {
+        from {
+            opacity: 0;
+            translate: -48px 0;
+        }
+    }
+
+    @keyframes fade {
+        from {
+            opacity: 0;
+        }
+    }
+
+    @keyframes pop {
+        from {
+            opacity: 0;
+            scale: 0.9;
+            translate: 0 12px;
+        }
+    }
+
+    @keyframes ping-soft {
+        0% {
+            opacity: 0.6;
+            scale: 1;
+        }
+        70%,
+        100% {
+            opacity: 0;
+            scale: 2.6;
+        }
+    }
+}
+
+/* Page changes: a short cross-fade, while a shared unit photo glides. */
+::view-transition-old(root),
+::view-transition-new(root) {
+    animation-duration: 0.22s;
+}
+
+::view-transition-group(*) {
+    animation-duration: 0.45s;
+    animation-timing-function: var(--ease-glide);
+}
+
+/* The sticky header stays above a photo that is gliding underneath it. */
+::view-transition-group(site-header) {
+    z-index: 10;
+}
+
+/* Content that settles into place the first time it is scrolled to. */
+.reveal {
+    opacity: 0;
+    translate: 0 24px;
+    transition:
+        opacity 0.6s ease-out,
+        translate 0.7s var(--ease-glide);
+}
+
+.reveal[data-visible='true'] {
+    opacity: 1;
+    translate: 0 0;
+}
+
+dialog.motion-dialog {
+    opacity: 0;
+    scale: 0.96;
+    transition:
+        opacity 0.25s ease-out,
+        scale 0.3s var(--ease-glide),
+        overlay 0.3s allow-discrete,
+        display 0.3s allow-discrete;
+}
+
+dialog.motion-dialog[open] {
+    opacity: 1;
+    scale: 1;
+
+    @starting-style {
+        opacity: 0;
+        scale: 0.96;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        animation-delay: 0ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        transition-delay: 0ms !important;
+    }
+
+    ::view-transition-group(*),
+    ::view-transition-old(*),
+    ::view-transition-new(*) {
+        animation: none !important;
+    }
+
+    .reveal {
+        opacity: 1;
+        translate: 0 0;
+    }
 }

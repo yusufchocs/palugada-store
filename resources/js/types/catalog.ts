@@ -14,14 +14,12 @@ export type Product = {
     id: number;
     brand_id: number;
     brand?: Brand;
-    model_name: string;
+    name: string;
     slug: string;
     /** Only serialized for admin screens; hidden from the storefront. */
     imei?: string;
     masked_imei: string;
     variant: string;
-    /** @deprecated Legacy alias for `variant`; kept for older display code. */
-    ram_storage: string;
     battery_health: number | null;
     completeness: string;
     qc_passed: boolean;
@@ -36,11 +34,6 @@ export type Product = {
     face_id: string;
     physical_condition: string;
     service_history: string;
-    /** Only serialized for admin screens; hidden from the storefront. */
-    cost_price?: string;
-    /** Prices are negotiated over WhatsApp, so a unit shows a range. */
-    price_min: string;
-    price_max: string;
     is_featured: boolean;
     status: UnitStatus;
     images: string[];

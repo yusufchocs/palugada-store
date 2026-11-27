@@ -2,15 +2,16 @@ import { index as catalogIndex } from '@/actions/App/Http/Controllers/CatalogCon
 import { button } from '@/components/button-styles';
 import Icon from '@/components/icon';
 import ProductCard from '@/components/product-card';
+import ProductGallery from '@/components/product-gallery';
+import Reveal from '@/components/reveal';
+import { Availability, UnitSpecs } from '@/components/unit-availability';
 import whatsappButtonIcon from '@/images/design/button-whatsapp.svg';
-import imageIcon from '@/images/design/image.svg';
 import shieldIcon from '@/images/design/shield-check.svg';
+import { useInView } from '@/hooks/use-in-view';
 import StorefrontLayout from '@/layouts/storefront-layout';
-import { formatPriceRange } from '@/lib/format';
 import { unitEnquiry, whatsappUrl } from '@/lib/whatsapp';
 import type { Product } from '@/types';
 import { Head, Link, usePage } from '@inertiajs/react';
-import { useState } from 'react';
 
 export default function ProductShow({
     product,
@@ -21,7 +22,7 @@ export default function ProductShow({
 }) {
     const page = usePage();
     const { store } = page.props;
-    const [activeImage, setActiveImage] = useState(0);
+    const [chatRef, chatInView] = useInView<HTMLAnchorElement>();
 
     const link =
         typeof window === 'undefined'
@@ -42,8 +43,8 @@ export default function ProductShow({
     ];
 
     return (
-        <StorefrontLayout>
-            <Head title={product.model_name} />
+        <StorefrontLayout floatingChat={false}>
+            <Head title={product.name} />
 
             <div className="mx-auto max-w-[1200px] px-4 py-6 sm:px-6">
                 <Link
@@ -55,65 +56,21 @@ export default function ProductShow({
                 </Link>
 
                 <div className="mt-5 grid gap-6 lg:grid-cols-2 lg:gap-16">
-                    <div className="min-w-0">
-                        <div className="flex aspect-square items-center justify-center rounded-[18px] border border-border p-8">
-                            {product.image_urls[activeImage] ? (
-                                <img
-                                    src={product.image_urls[activeImage]}
-                                    alt={`${product.model_name} foto ${activeImage + 1}`}
-                                    className="h-full w-full object-contain"
-                                />
-                            ) : (
-                                <span className="flex flex-col items-center gap-2 text-sm text-muted">
-                                    <img src={imageIcon} alt="" />
-                                    Foto menyusul
-                                </span>
-                            )}
-                        </div>
-
-                        {product.image_urls.length > 1 && (
-                            <div className="mt-3 flex gap-2 overflow-x-auto pb-1">
-                                {product.image_urls.map((url, position) => (
-                                    <button
-                                        key={url}
-                                        type="button"
-                                        onClick={() => setActiveImage(position)}
-                                        aria-label={`Lihat foto ${position + 1}`}
-                                        aria-current={position === activeImage}
-                                        className={`flex h-16 w-16 shrink-0 items-center justify-center rounded-[12px] border p-1.5 ${
-                                            position === activeImage
-                                                ? 'border-2 border-primary'
-                                                : 'border-border'
-                                        }`}
-                                    >
-                                        <img
-                                            src={url}
-                                            alt=""
-                                            className="h-full w-full object-contain"
-                                        />
-                                    </button>
-                                ))}
-                            </div>
-                        )}
-                    </div>
+                    {/* Keyed so a related unit starts on its own first photo. */}
+                    <ProductGallery key={product.id} product={product} />
 
                     <div className="lg:pt-4">
-                        <p className="text-base text-muted">
-                            {product.variant}
-                        </p>
-                        <h1 className="mt-2 text-3xl font-semibold tracking-tight text-ink md:text-5xl">
-                            {product.model_name}
+                        <h1 className="text-3xl font-semibold tracking-tight text-ink md:text-5xl">
+                            {product.name}
                         </h1>
-                        <p className="mt-3 text-xl font-semibold text-ink">
-                            {formatPriceRange(
-                                product.price_min,
-                                product.price_max,
-                            )}
-                        </p>
-                        <p className="mt-1 text-sm text-muted">
-                            Kisaran harga. Harga pasti dikonfirmasi lewat chat
-                            admin di WhatsApp.
-                        </p>
+                        <Availability
+                            product={product}
+                            className="mt-3 text-xl"
+                        />
+                        <UnitSpecs
+                            product={product}
+                            className="mt-2 text-base"
+                        />
                         <p className="mt-3 flex items-center gap-1.5 text-sm text-muted">
                             <img src={shieldIcon} alt="" />
                             Garansi toko {product.warranty_days} hari
@@ -131,6 +88,7 @@ export default function ProductShow({
                         )}
 
                         <a
+                            ref={chatRef}
                             href={enquiryUrl}
                             target="_blank"
                             rel="noreferrer noopener"
@@ -141,7 +99,7 @@ export default function ProductShow({
                                 alt=""
                                 className="h-5 w-5"
                             />
-                            Tanya Harga via WhatsApp
+                            Tanya via WhatsApp
                         </a>
                     </div>
                 </div>
@@ -170,18 +128,21 @@ export default function ProductShow({
                                 Sudah dites dan berfungsi normal
                             </h3>
                             <ul className="mt-3 flex flex-wrap gap-2">
-                                {product.qc_checklist_labels.map((label) => (
-                                    <li
-                                        key={label}
-                                        className="flex items-center gap-1.5 rounded-full bg-canvas px-3.5 py-1.5 text-sm font-medium text-ink"
-                                    >
-                                        <Icon
-                                            name="check"
-                                            className="h-4 w-4"
-                                        />
-                                        {label}
-                                    </li>
-                                ))}
+                                {product.qc_checklist_labels.map(
+                                    (label, position) => (
+                                        <li key={label}>
+                                            <Reveal delay={position * 110}>
+                                                <span className="flex items-center gap-1.5 rounded-full bg-canvas px-3.5 py-1.5 text-sm font-medium text-ink">
+                                                    <Icon
+                                                        name="check"
+                                                        className="h-4 w-4 text-primary"
+                                                    />
+                                                    {label}
+                                                </span>
+                                            </Reveal>
+                                        </li>
+                                    ),
+                                )}
                             </ul>
                         </>
                     )}
@@ -202,6 +163,35 @@ export default function ProductShow({
                         </div>
                     </section>
                 )}
+            </div>
+
+            <div
+                inert={chatInView !== false}
+                className={`fixed inset-x-0 bottom-0 z-40 border-t border-border bg-white/90 px-4 py-3 backdrop-blur-xl transition-[translate] duration-400 ease-glide ${
+                    chatInView === false ? '' : 'translate-y-full'
+                }`}
+            >
+                <div className="mx-auto flex max-w-[1200px] items-center justify-between gap-4 sm:px-2">
+                    <div className="min-w-0">
+                        <p className="truncate text-sm font-semibold text-ink">
+                            {product.name}
+                        </p>
+                        <Availability product={product} className="text-xs" />
+                    </div>
+                    <a
+                        href={enquiryUrl}
+                        target="_blank"
+                        rel="noreferrer noopener"
+                        className={`${button('primary', 'medium')} shrink-0`}
+                    >
+                        <img
+                            src={whatsappButtonIcon}
+                            alt=""
+                            className="h-4 w-4"
+                        />
+                        Tanya via WhatsApp
+                    </a>
+                </div>
             </div>
         </StorefrontLayout>
     );

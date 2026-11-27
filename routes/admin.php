@@ -28,6 +28,7 @@ Route::middleware('auth:admin')->group(function (): void {
         Route::post('{product:id}', [ProductController::class, 'update'])->name('update');
         Route::patch('{product:id}/featured', [ProductController::class, 'toggleFeatured'])->name('featured');
         Route::patch('{product:id}/status', [ProductController::class, 'updateStatus'])->name('status');
+        Route::patch('{product:id}/archive', [ProductController::class, 'archive'])->name('archive');
         Route::delete('{product:id}', [ProductController::class, 'destroy'])->name('destroy');
     });
 });

@@ -26,8 +26,8 @@ return [
     | Store Profile
     |--------------------------------------------------------------------------
     |
-    | Shown on the home page, the footer and the WhatsApp links. Prices are
-    | negotiated over WhatsApp, so keep that number correct. Empty optional
+    | Shown on the home page, the footer and the WhatsApp links. Buyers
+    | arrange everything over WhatsApp, so keep that number correct. Empty optional
     | entries are not shown.
     |
     */
@@ -40,9 +40,10 @@ return [
         'youtube' => env('STORE_YOUTUBE'),
         'tiktok' => env('STORE_TIKTOK'),
         'email' => env('STORE_EMAIL'),
-        'address' => env('STORE_ADDRESS', 'Alamat toko belum diisi.'),
-        'maps_embed_url' => env('STORE_MAPS_EMBED_URL'),
-        'opening_hours' => env('STORE_OPENING_HOURS', 'Senin - Sabtu, 09.00 - 20.00 WIB'),
+        'address' => env('STORE_ADDRESS', 'Jl. Monumen Emmy Saelan No.21, Gn. Sari, Kec. Rappocini, Kota Makassar, Sulawesi Selatan 90221'),
+        'maps_embed_url' => env('STORE_MAPS_EMBED_URL', 'https://maps.google.com/maps?q=-5.1753864,119.440733&z=17&hl=id&output=embed'),
+        'maps_url' => env('STORE_MAPS_URL', 'https://share.google/vm1eVBuIBLlbnQ8N7'),
+        'opening_hours' => env('STORE_OPENING_HOURS', 'Senin - Sabtu, 09.00 - 20.00 WITA'),
     ],
 
     /*

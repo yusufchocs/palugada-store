@@ -35,9 +35,6 @@ type ProductFormData = {
     qc_passed: boolean;
     qc_notes: string;
     warranty_days: string;
-    cost_price: string;
-    price_min: string;
-    price_max: string;
     is_featured: boolean;
     status: string;
     kept_images: string[];
@@ -47,11 +44,6 @@ type ProductFormData = {
 type NewPhoto = { file: File; url: string };
 
 const UPLOADABLE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
-
-/** Stored prices arrive as "4000000.00"; the inputs take whole rupiah. */
-function wholeRupiah(value?: string): string {
-    return value ? String(Number(value)) : '';
-}
 
 export default function ProductForm({
     product,
@@ -83,7 +75,7 @@ export default function ProductForm({
 
     const form = useForm<ProductFormData>({
         brand_id: product?.brand_id?.toString() ?? '',
-        name: product?.model_name ?? '',
+        name: product?.name ?? '',
         imei: product?.imei ?? '',
         variant: product?.variant ?? '',
         battery_health: product?.battery_health?.toString() ?? '',
@@ -98,9 +90,6 @@ export default function ProductForm({
         qc_passed: product?.qc_passed ?? false,
         qc_notes: product?.qc_notes ?? '',
         warranty_days: product?.warranty_days?.toString() ?? '30',
-        cost_price: wholeRupiah(product?.cost_price),
-        price_min: wholeRupiah(product?.price_min),
-        price_max: wholeRupiah(product?.price_max),
         is_featured: product?.is_featured ?? false,
         status: product?.status ?? 'AVAILABLE',
         kept_images: product?.images ?? [],
@@ -111,11 +100,7 @@ export default function ProductForm({
     const photoCount = data.kept_images.length + newPhotos.length;
     const errorMessages = [...new Set(Object.values(errors))];
     const photoError = Object.entries(errors).find(
-        ([key]) =>
-            key.startsWith('images') ||
-            key.startsWith('kept_images') ||
-            key.startsWith('gallery_files') ||
-            key.startsWith('main_image_file'),
+        ([key]) => key.startsWith('images') || key.startsWith('kept_images'),
     )?.[1];
 
     useEffect(() => {
@@ -226,7 +211,7 @@ export default function ProductForm({
 
     return (
         <AdminLayout
-            title={isEdit ? `Ubah Unit: ${product.model_name}` : 'Tambah Unit'}
+            title={isEdit ? `Ubah Unit: ${product.name}` : 'Tambah Unit'}
             actions={
                 <Link
                     href={index.url()}
@@ -294,63 +279,7 @@ export default function ProductForm({
                     </FormField>
                 </Section>
 
-                <Section title="Harga & Status">
-                    <FormField
-                        label="Harga Modal (Rp)"
-                        error={errors.cost_price}
-                        htmlFor="cost_price"
-                    >
-                        <input
-                            id="cost_price"
-                            type="number"
-                            min={0}
-                            step="1000"
-                            value={data.cost_price}
-                            onChange={(event) =>
-                                setData('cost_price', event.target.value)
-                            }
-                            className={fieldClass}
-                        />
-                    </FormField>
-
-                    <FormField
-                        label="Harga Terendah (Rp)"
-                        hint="Pembeli melihat kisaran dari angka ini..."
-                        error={errors.price_min}
-                        htmlFor="price_min"
-                    >
-                        <input
-                            id="price_min"
-                            type="number"
-                            min={0}
-                            step="1000"
-                            value={data.price_min}
-                            onChange={(event) =>
-                                setData('price_min', event.target.value)
-                            }
-                            className={fieldClass}
-                        />
-                    </FormField>
-
-                    <FormField
-                        label="Harga Tertinggi (Rp)"
-                        hint="...sampai angka ini. Samakan jika harganya pasti."
-                        error={errors.price_max}
-                        htmlFor="price_max"
-                    >
-                        <input
-                            id="price_max"
-                            type="number"
-                            min={0}
-                            step="1000"
-                            value={data.price_max}
-                            onChange={(event) =>
-                                setData('price_max', event.target.value)
-                            }
-                            className={fieldClass}
-                        />
-                    </FormField>
-
+                <Section title="Status & Garansi">
                     <FormField
                         label="Status"
                         error={errors.status}
@@ -669,6 +598,7 @@ export default function ProductForm({
                                         <button
                                             type="button"
                                             onClick={photo.remove}
+                                            disabled={compressing}
                                             aria-label={`Hapus foto ${position + 1}`}
                                             className="absolute top-1 right-1 flex h-6 w-6 items-center justify-center rounded-full bg-white text-ink shadow transition hover:bg-danger hover:text-white"
                                         >

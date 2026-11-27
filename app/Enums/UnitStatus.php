@@ -8,26 +8,12 @@ enum UnitStatus: string
     case Booking = 'BOOKING';
     case Sold = 'SOLD';
 
-    public const PendingPayment = self::Booking;
-
-    public const Booked = self::Booking;
-
-    public const Archived = self::Sold;
-
     /**
-     * Determine whether the unit is still offered to buyers.
+     * Determine whether the storefront still shows the unit.
      */
-    public function isPurchasable(): bool
+    public function isListed(): bool
     {
-        return $this === self::Available;
-    }
-
-    /**
-     * Determine whether the unit is locked out of the public catalog.
-     */
-    public function isLocked(): bool
-    {
-        return in_array($this, [self::Booking, self::Sold], true);
+        return $this !== self::Sold;
     }
 
     /**

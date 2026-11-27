@@ -3,64 +3,182 @@ import { index as catalogIndex } from '@/actions/App/Http/Controllers/CatalogCon
 import home from '@/actions/App/Http/Controllers/HomeController';
 import { button } from '@/components/button-styles';
 import Icon from '@/components/icon';
+import { useScrolledPast } from '@/hooks/use-scrolled-past';
 import logo from '@/images/design/logo.jpg';
+import { scrollToId } from '@/lib/motion';
 import { Link, usePage } from '@inertiajs/react';
-import { useState } from 'react';
+import {
+    useEffect,
+    useLayoutEffect,
+    useRef,
+    useState,
+    type MouseEvent,
+} from 'react';
+
+/** Frosted glass: what scrolls underneath shows through, softly blurred. */
+const glass =
+    'border border-white/70 bg-white/65 ring-1 ring-black/5 backdrop-blur-xl backdrop-saturate-150';
+
+/** Whether the store location section has reached the top part of the screen. */
+function useAtLocationSection(enabled: boolean): boolean {
+    const [reached, setReached] = useState(false);
+
+    useEffect(() => {
+        const section = enabled ? document.getElementById('lokasi') : null;
+
+        if (!section) {
+            return;
+        }
+
+        const observer = new IntersectionObserver(
+            ([entry]) => setReached(entry.isIntersecting),
+            // Only a band across the upper middle of the screen counts.
+            { rootMargin: '-30% 0px -55% 0px' },
+        );
+
+        observer.observe(section);
+
+        return () => observer.disconnect();
+    }, [enabled]);
+
+    return enabled && reached;
+}
 
 export default function Navbar() {
     const page = usePage();
     const { admin } = page.props.auth;
     const [menuOpen, setMenuOpen] = useState(false);
+    const scrolled = useScrolledPast(8);
+    const onHome = page.component === 'home';
+    const atLocation = useAtLocationSection(onHome);
 
     const links = [
         {
             label: 'Beranda',
             href: home.url(),
-            active: page.component === 'home',
+            active: onHome && !atLocation,
         },
         {
             label: 'Katalog',
             href: catalogIndex.url(),
             active: page.component.startsWith('products/'),
         },
-        { label: 'Lokasi Toko', href: `${home.url()}#lokasi`, active: false },
+        {
+            label: 'Lokasi Toko',
+            href: `${home.url()}#lokasi`,
+            active: atLocation,
+        },
     ];
 
+    // One highlight rests under the current section and slides to whichever
+    // link the pointer or keyboard is on.
+    const [pointed, setPointed] = useState<number | null>(null);
+    const [highlight, setHighlight] = useState<{
+        left: number;
+        width: number;
+    } | null>(null);
+    const items = useRef<(HTMLAnchorElement | null)[]>([]);
+    const target = pointed ?? links.findIndex((link) => link.active);
+
+    useLayoutEffect(() => {
+        function measure() {
+            const item = items.current[target];
+
+            setHighlight(
+                item
+                    ? { left: item.offsetLeft, width: item.offsetWidth }
+                    : null,
+            );
+        }
+
+        measure();
+        window.addEventListener('resize', measure);
+        // The web font changes the link widths once it arrives.
+        void document.fonts?.ready.then(measure);
+
+        return () => window.removeEventListener('resize', measure);
+    }, [target]);
+
+    /** On the home page the links glide there instead of reloading it. */
+    function follow(event: MouseEvent, href: string) {
+        setMenuOpen(false);
+
+        if (href.endsWith('#lokasi') && onHome && scrollToId('lokasi')) {
+            event.preventDefault();
+        }
+    }
+
     return (
-        <header className="sticky top-0 z-50 border-b border-border bg-white/80 backdrop-blur-xl">
-            <div className="relative mx-auto flex h-13 max-w-[1200px] items-center justify-between gap-4 px-4 sm:px-6">
-                <Link href={home.url()} className="flex items-center gap-2.5">
+        <header
+            style={{ viewTransitionName: 'site-header' }}
+            className="pointer-events-none sticky top-0 z-50 h-[76px] px-3 pt-3"
+        >
+            <div
+                className={`pointer-events-auto relative mx-auto flex h-16 max-w-[1000px] items-center justify-between gap-3 rounded-full pr-3 pl-3.5 transition-all duration-300 ease-glide ${glass} ${
+                    scrolled || menuOpen
+                        ? 'bg-white/75 shadow-[0_14px_34px_rgba(0,0,0,0.12)]'
+                        : 'shadow-[0_6px_20px_rgba(0,0,0,0.05)]'
+                }`}
+            >
+                <Link
+                    href={home.url()}
+                    className="group flex items-center gap-3"
+                >
                     <img
                         src={logo}
                         alt=""
-                        className="h-7 w-7 rounded-full object-cover"
+                        className="h-9 w-9 rounded-full object-cover transition-[rotate,scale] duration-500 ease-glide group-hover:scale-105 group-hover:rotate-[20deg]"
                     />
-                    <span className="text-xl font-semibold text-ink">
-                        PaluGada
+                    <span className="text-xl font-semibold tracking-tight text-ink">
+                        Palugada
                     </span>
                 </Link>
 
                 <nav
                     aria-label="Navigasi utama"
-                    className="absolute left-1/2 hidden -translate-x-1/2 gap-8 text-sm md:flex"
+                    onMouseLeave={() => setPointed(null)}
+                    className="absolute left-1/2 hidden -translate-x-1/2 items-center gap-1 md:flex lg:gap-2"
                 >
-                    {links.map((link) => (
+                    {highlight && (
+                        <span
+                            aria-hidden="true"
+                            style={{
+                                width: highlight.width,
+                                translate: `${highlight.left}px 0`,
+                            }}
+                            className="absolute inset-y-0 left-0 rounded-full bg-ink/[0.07] transition-[translate,width] duration-400 ease-glide"
+                        />
+                    )}
+                    {links.map((link, position) => (
                         <Link
                             key={link.label}
+                            ref={(element: HTMLAnchorElement | null) => {
+                                items.current[position] = element;
+                            }}
                             href={link.href}
                             aria-current={link.active ? 'page' : undefined}
-                            className={
+                            onClick={(event) => follow(event, link.href)}
+                            onMouseEnter={() => setPointed(position)}
+                            onFocus={() => setPointed(position)}
+                            onBlur={() => setPointed(null)}
+                            className={`relative px-3 py-2.5 text-base font-medium whitespace-nowrap transition-colors lg:px-5 ${
                                 link.active
-                                    ? 'font-semibold text-ink'
-                                    : 'font-medium text-muted hover:text-ink'
-                            }
+                                    ? 'text-ink'
+                                    : 'text-muted hover:text-ink'
+                            }`}
                         >
                             {link.label}
+                            <span
+                                aria-hidden="true"
+                                className={`absolute inset-x-0 bottom-1 mx-auto h-[3px] rounded-full bg-primary transition-all duration-300 ease-glide ${
+                                    link.active ? 'w-5' : 'w-0'
+                                }`}
+                            />
                         </Link>
                     ))}
                 </nav>
 
-                <div className="flex items-center gap-3">
+                <div className="flex items-center gap-2">
                     {/* Only a signed in admin sees this; buyers have no accounts. */}
                     {admin && (
                         <Link
@@ -76,7 +194,7 @@ export default function Navbar() {
                         aria-expanded={menuOpen}
                         aria-controls="menu-mobile"
                         aria-label={menuOpen ? 'Tutup menu' : 'Buka menu'}
-                        className="-mr-2 rounded-full p-2 text-ink hover:bg-canvas md:hidden"
+                        className="rounded-full p-2.5 text-ink transition hover:bg-ink/5 active:scale-90 md:hidden"
                     >
                         <Icon name={menuOpen ? 'close' : 'menu'} />
                     </button>
@@ -87,14 +205,18 @@ export default function Navbar() {
                 <nav
                     id="menu-mobile"
                     aria-label="Navigasi utama"
-                    className="h-[calc(100dvh-52px)] bg-white px-4 pt-2 md:hidden"
+                    className={`pointer-events-auto mx-auto mt-2 max-w-[1000px] animate-pop rounded-[24px] p-2 shadow-[0_18px_40px_rgba(0,0,0,0.14)] md:hidden ${glass} bg-white/90`}
                 >
-                    {links.map((link) => (
+                    {links.map((link, position) => (
                         <Link
                             key={link.label}
                             href={link.href}
-                            onClick={() => setMenuOpen(false)}
-                            className="flex items-center justify-between border-b border-border py-4 text-2xl font-semibold text-ink"
+                            aria-current={link.active ? 'page' : undefined}
+                            onClick={(event) => follow(event, link.href)}
+                            style={{ animationDelay: `${position * 60}ms` }}
+                            className={`flex animate-rise items-center justify-between rounded-[16px] px-4 py-3.5 text-lg font-semibold text-ink ${
+                                link.active ? 'bg-ink/[0.07]' : ''
+                            }`}
                         >
                             {link.label}
                             <Icon

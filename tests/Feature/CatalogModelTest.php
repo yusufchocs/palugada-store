@@ -18,9 +18,6 @@ it('assigns auto-increment integer keys to the catalog models', function () {
 it('casts product attributes to their domain types', function () {
     $product = Product::factory()->create([
         'images' => ['products/demo/1.webp', 'products/demo/2.webp'],
-        'cost_price' => 3_000_000,
-        'price_min' => 3_750_000,
-        'price_max' => 4_000_000,
     ]);
 
     $product->refresh();
@@ -28,9 +25,7 @@ it('casts product attributes to their domain types', function () {
     expect($product->status)->toBe(UnitStatus::Available)
         ->and($product->images)->toBe(['products/demo/1.webp', 'products/demo/2.webp'])
         ->and($product->qc_passed)->toBeTrue()
-        ->and($product->warranty_days)->toBe(30)
-        ->and($product->price_min)->toBe('3750000.00')
-        ->and($product->price_max)->toBe('4000000.00');
+        ->and($product->warranty_days)->toBe(30);
 });
 
 it('resolves product and brand route bindings by slug', function () {
@@ -44,7 +39,7 @@ it('resolves product and brand route bindings by slug', function () {
 it('scopes the catalog to available and featured units', function () {
     $featured = Product::factory()->featured()->create();
     Product::factory()->create();
-    Product::factory()->featured()->booked()->create();
+    Product::factory()->featured()->booking()->create();
 
     expect(Product::available()->count())->toBe(2)
         ->and(Product::available()->featured()->pluck('id')->all())->toBe([$featured->id]);
@@ -64,6 +59,15 @@ it('seeds an admin, the brand list and featured units idempotently', function ()
     expect($admin->username)->toBe(config('palugada.admin.username'))
         ->and(Hash::check(config('palugada.admin.password'), $admin->password))->toBeTrue()
         ->and($admin->password)->not->toBe(config('palugada.admin.password'));
+});
+
+it('keeps a changed admin password when seeding again', function () {
+    $this->seed(AdminSeeder::class);
+    Admin::sole()->update(['password' => 'password-baru-yang-panjang']);
+
+    $this->seed(AdminSeeder::class);
+
+    expect(Hash::check('password-baru-yang-panjang', Admin::sole()->password))->toBeTrue();
 });
 
 it('authenticates a seeded admin through the admin guard', function () {

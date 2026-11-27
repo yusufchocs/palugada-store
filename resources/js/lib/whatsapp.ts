@@ -1,4 +1,3 @@
-import { formatPriceRange } from '@/lib/format';
 import type { Product } from '@/types';
 
 /**
@@ -16,11 +15,10 @@ export function whatsappUrl(number: string, message?: string): string {
  */
 export function unitEnquiry(product: Product, link: string): string {
     return [
-        'Halo PaluGada, saya mau tanya harga unit ini.',
+        'Halo Palugada, saya mau tanya soal unit ini.',
         '',
-        `Unit: ${product.model_name} ${product.variant}`,
+        `Unit: ${product.name} ${product.variant}`,
         `IMEI: ${product.masked_imei}`,
-        `Kisaran harga: ${formatPriceRange(product.price_min, product.price_max)}`,
         `Tautan: ${link}`,
         '',
         'Terima kasih.',

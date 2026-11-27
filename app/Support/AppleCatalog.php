@@ -12,6 +12,8 @@ namespace App\Support;
  */
 class AppleCatalog
 {
+    private const PRO_COLORS_18 = ['Burgundy', 'Glacier Blue', 'Silver', 'Black'];
+
     private const PRO_COLORS_17 = ['Cosmic Orange', 'Deep Blue', 'Silver'];
 
     private const PRO_COLORS_16 = ['Desert Titanium', 'Natural Titanium', 'White Titanium', 'Black Titanium'];
@@ -43,12 +45,20 @@ class AppleCatalog
      */
     private const SERIES = [
         [
+            'name' => 'iPhone 18 Series',
+            'models' => [
+                ['name' => 'iPhone 18 Pro Max', 'storages' => ['256 GB', '512 GB', '1 TB', '2 TB'], 'colors' => self::PRO_COLORS_18],
+                ['name' => 'iPhone 18 Pro', 'storages' => ['256 GB', '512 GB', '1 TB'], 'colors' => self::PRO_COLORS_18],
+            ],
+        ],
+        [
             'name' => 'iPhone 17 Series',
             'models' => [
                 ['name' => 'iPhone 17 Pro Max', 'storages' => ['256 GB', '512 GB', '1 TB', '2 TB'], 'colors' => self::PRO_COLORS_17],
                 ['name' => 'iPhone 17 Pro', 'storages' => ['256 GB', '512 GB', '1 TB'], 'colors' => self::PRO_COLORS_17],
                 ['name' => 'iPhone Air', 'storages' => ['256 GB', '512 GB', '1 TB'], 'colors' => ['Sky Blue', 'Light Gold', 'Cloud White', 'Space Black']],
                 ['name' => 'iPhone 17', 'storages' => ['256 GB', '512 GB'], 'colors' => ['Lavender', 'Sage', 'Mist Blue', 'White', 'Black']],
+                ['name' => 'iPhone 17e', 'storages' => ['256 GB', '512 GB'], 'colors' => ['Soft Pink', 'White', 'Black']],
             ],
         ],
         [

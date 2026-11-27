@@ -27,9 +27,6 @@ use Illuminate\Support\Str;
  * @property string $slug
  * @property string $variant
  * @property string $imei
- * @property numeric-string $cost_price
- * @property numeric-string $price_min
- * @property numeric-string $price_max
  * @property int|null $battery_health
  * @property string $icloud_status
  * @property string $region
@@ -57,9 +54,6 @@ use Illuminate\Support\Str;
     'slug',
     'variant',
     'imei',
-    'cost_price',
-    'price_min',
-    'price_max',
     'battery_health',
     'icloud_status',
     'region',
@@ -79,7 +73,7 @@ use Illuminate\Support\Str;
     'gallery_images',
     'created_by_admin',
 ])]
-#[Hidden(['imei', 'cost_price'])]
+#[Hidden(['imei'])]
 class Product extends Model
 {
     /** @use HasFactory<ProductFactory> */
@@ -111,7 +105,7 @@ class Product extends Model
      *
      * @var list<string>
      */
-    protected $appends = ['main_image_url', 'gallery_image_urls', 'image_urls', 'images', 'model_name', 'ram_storage', 'created_by', 'masked_imei', 'qc_checklist_labels'];
+    protected $appends = ['image_urls', 'images', 'masked_imei', 'qc_checklist_labels'];
 
     /**
      * Default attribute values mirroring the database defaults.
@@ -141,12 +135,10 @@ class Product extends Model
     protected function casts(): array
     {
         return [
+            'status' => UnitStatus::class,
             'battery_health' => 'integer',
             'qc_passed' => 'boolean',
             'warranty_days' => 'integer',
-            'cost_price' => 'decimal:2',
-            'price_min' => 'decimal:2',
-            'price_max' => 'decimal:2',
             'is_featured' => 'boolean',
             'is_hidden' => 'boolean',
             'gallery_images' => 'array',
@@ -182,6 +174,19 @@ class Product extends Model
     protected function available(Builder $query): Builder
     {
         return $query->where('status', UnitStatus::Available);
+    }
+
+    /**
+     * Units shown on the storefront. A booked unit stays visible as "not
+     * ready"; a sold or hidden one disappears.
+     *
+     * @param  Builder<$this>  $query
+     * @return Builder<$this>
+     */
+    #[Scope]
+    protected function listed(Builder $query): Builder
+    {
+        return $query->where('status', '!=', UnitStatus::Sold)->where('is_hidden', false);
     }
 
     /**
@@ -224,7 +229,7 @@ class Product extends Model
     }
 
     /**
-     * Legacy alias for photos.
+     * Every photo as one ordered list; the first one is the main photo.
      *
      * @return Attribute<array<int, string>, array<int, string>>
      */
@@ -267,83 +272,6 @@ class Product extends Model
 
             return array_merge($urls, $this->gallery_image_urls ?? []);
         });
-    }
-
-    /**
-     * Legacy alias for created_by_admin column.
-     *
-     * @return Attribute<int|null, never>
-     */
-    protected function createdBy(): Attribute
-    {
-        return Attribute::get(fn (): ?int => $this->created_by_admin);
-    }
-
-    /**
-     * Legacy alias for name.
-     *
-     * @return Attribute<string, string>
-     */
-    protected function modelName(): Attribute
-    {
-        return Attribute::make(
-            get: fn (): string => $this->name ?? '',
-            set: fn (string $value): array => ['name' => $value],
-        );
-    }
-
-    /**
-     * Legacy alias for variant.
-     *
-     * @return Attribute<string, string>
-     */
-    protected function ramStorage(): Attribute
-    {
-        return Attribute::make(
-            get: fn (): string => $this->variant ?? '',
-            set: fn (string $value): array => ['variant' => $value],
-        );
-    }
-
-    /**
-     * Mutator and accessor for status.
-     *
-     * @return Attribute<UnitStatus, mixed>
-     */
-    protected function status(): Attribute
-    {
-        return Attribute::make(
-            get: fn ($value): UnitStatus => $value instanceof UnitStatus
-                ? $value
-                : (UnitStatus::tryFrom(strtoupper((string) $value)) ?? UnitStatus::Available),
-            set: function ($value) {
-                if ($value instanceof UnitStatus) {
-                    return ['status' => $value->value];
-                }
-                $str = strtoupper((string) $value);
-                if ($str === 'ARCHIVED') {
-                    return ['status' => UnitStatus::Sold->value];
-                }
-                if ($str === 'PENDING_PAYMENT') {
-                    return ['status' => UnitStatus::Booking->value];
-                }
-
-                return ['status' => (UnitStatus::tryFrom($str) ?? UnitStatus::Available)->value];
-            },
-        );
-    }
-
-    /**
-     * Legacy alias for completeness.
-     *
-     * @return Attribute<string, string>
-     */
-    protected function accessories(): Attribute
-    {
-        return Attribute::make(
-            get: fn (): string => $this->completeness ?? '',
-            set: fn (string $value): array => ['completeness' => $value],
-        );
     }
 
     /**
@@ -414,9 +342,17 @@ class Product extends Model
     /**
      * Build the catalog slug for a unit.
      */
-    public static function slugFor(string $name, string $variant, string $imei): string
+    public static function slugFor(string $name, string $variant, string $imei, ?int $ignoreId = null): string
     {
-        return Str::slug(implode(' ', [$name, $variant, Str::substr($imei, -4)]));
+        $base = Str::slug(implode(' ', [$name, $variant, Str::substr($imei, -4)]));
+        $slug = $base;
+
+        // Two alike units can share the last four IMEI digits.
+        for ($copy = 2; self::query()->where('slug', $slug)->whereKeyNot($ignoreId ?? 0)->exists(); $copy++) {
+            $slug = "{$base}-{$copy}";
+        }
+
+        return $slug;
     }
 
     /**
