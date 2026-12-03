@@ -4,24 +4,38 @@ namespace App\Http\Controllers;
 
 use App\Models\Product;
 use App\Models\User;
+use App\Support\Cart;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Collection;
 use Inertia\Inertia;
 use Inertia\Response;
 
+/**
+ * KERANJANG (khusus pembeli)
+ *
+ * URL:
+ *  GET    /keranjang            → index   : lihat isi keranjang
+ *  POST   /keranjang/{id}       → store   : masukkan unit ke keranjang
+ *  DELETE /keranjang/{id}       → destroy : keluarkan unit dari keranjang
+ *
+ * Memasukkan ke keranjang belum mengunci unit. Unit baru dikunci saat
+ * pembeli menekan "Buat Pesanan" di halaman checkout.
+ */
 class CartController extends Controller
 {
     /**
-     * Show the buyer's cart.
+     * Tampilkan halaman keranjang.
      */
     public function index(Request $request): Response
     {
-        return Inertia::render('cart/index', self::contents($this->buyer($request)));
+        return Inertia::render('cart/index', Cart::summary($this->buyer($request)));
     }
 
     /**
-     * Put a unit in the cart. This does not reserve it; checkout does.
+     * Masukkan satu unit ke keranjang.
+     *
+     * Ditolak kalau unit sudah tidak bisa dibeli (sudah dibooking, terjual,
+     * disembunyikan, atau belum punya harga).
      */
     public function store(Request $request, Product $product): RedirectResponse
     {
@@ -29,11 +43,18 @@ class CartController extends Controller
             return back()->with('status', "{$product->name} sedang tidak bisa dibeli.");
         }
 
+        // syncWithoutDetaching: tambahkan kalau belum ada, tanpa menggandakan.
         $this->buyer($request)->cart()->syncWithoutDetaching([$product->id]);
 
         return back()->with('status', "{$product->name} masuk keranjang.");
     }
 
+    /**
+     * Keluarkan satu unit dari keranjang.
+     *
+     * Parameter berupa angka id (bukan model Product), supaya unit yang sudah
+     * dihapus pemilik tetap bisa dikeluarkan dari keranjang.
+     */
     public function destroy(Request $request, int $product): RedirectResponse
     {
         $this->buyer($request)->cart()->detach($product);
@@ -42,30 +63,9 @@ class CartController extends Controller
     }
 
     /**
-     * The cart as shown on the cart and checkout pages. The total only counts
-     * units that can still be bought.
-     *
-     * @return array{items: Collection<int, array{id: int, name: string, slug: string, variant: string, price: int|null, image: string|null, buyable: bool}>, total: int, ready: bool}
+     * Akun pembeli yang sedang login. Route ini dijaga middleware
+     * "role:BUYER", jadi user pasti ada.
      */
-    public static function contents(User $buyer): array
-    {
-        $products = $buyer->cart()->orderByPivot('created_at')->orderBy('products.id')->get();
-
-        return [
-            'items' => $products->map(fn (Product $product): array => [
-                'id' => $product->id,
-                'name' => $product->name,
-                'slug' => $product->slug,
-                'variant' => $product->variant,
-                'price' => $product->price,
-                'image' => $product->image_urls[0] ?? null,
-                'buyable' => $product->isBuyable(),
-            ])->values(),
-            'total' => (int) $products->filter->isBuyable()->sum('price'),
-            'ready' => $products->isNotEmpty() && $products->every->isBuyable(),
-        ];
-    }
-
     private function buyer(Request $request): User
     {
         /** @var User $user */

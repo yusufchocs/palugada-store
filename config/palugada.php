@@ -76,12 +76,30 @@ return [
     | hand. Leave these empty to show clearly marked example details. The QRIS
     | image is a path inside the "public" folder, such as "images/qris.png".
     |
+    | Up to three bank accounts can be listed. Only an account with its bank,
+    | number and holder all filled in is shown. The older single-account
+    | entries (PAYMENT_BANK_NAME and so on) still fill the first one.
+    |
     */
 
     'payment' => [
-        'bank_name' => env('PAYMENT_BANK_NAME'),
-        'account_number' => env('PAYMENT_ACCOUNT_NUMBER'),
-        'account_name' => env('PAYMENT_ACCOUNT_NAME'),
+        'banks' => [
+            [
+                'name' => env('PAYMENT_BANK_1_NAME', env('PAYMENT_BANK_NAME')),
+                'account_number' => env('PAYMENT_BANK_1_ACCOUNT_NUMBER', env('PAYMENT_ACCOUNT_NUMBER')),
+                'account_name' => env('PAYMENT_BANK_1_ACCOUNT_NAME', env('PAYMENT_ACCOUNT_NAME')),
+            ],
+            [
+                'name' => env('PAYMENT_BANK_2_NAME'),
+                'account_number' => env('PAYMENT_BANK_2_ACCOUNT_NUMBER'),
+                'account_name' => env('PAYMENT_BANK_2_ACCOUNT_NAME'),
+            ],
+            [
+                'name' => env('PAYMENT_BANK_3_NAME'),
+                'account_number' => env('PAYMENT_BANK_3_ACCOUNT_NUMBER'),
+                'account_name' => env('PAYMENT_BANK_3_ACCOUNT_NAME'),
+            ],
+        ],
         'qris_image' => env('PAYMENT_QRIS_IMAGE'),
         // Private: a proof of payment shows bank details.
         'proof_disk' => 'local',

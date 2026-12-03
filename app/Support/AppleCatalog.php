@@ -3,12 +3,14 @@
 namespace App\Support;
 
 /**
- * Every iPhone the store may list, grouped by series, with the storage sizes
- * and official Apple color names each model was sold in. Apple units must be
- * entered from this list so the catalog never shows a model, capacity or
- * color that never existed.
+ * DAFTAR IPHONE RESMI
  *
- * Newest series first. Add a new series at the top when Apple releases one.
+ * Semua iPhone yang boleh dijual toko, dikelompokkan per seri, lengkap dengan
+ * ukuran penyimpanan dan nama warna resmi Apple. Unit Apple WAJIB dipilih dari
+ * daftar ini (dicek di ValidatesUnitEntry::checkAppleCatalog), supaya katalog
+ * tidak pernah menampilkan model, kapasitas, atau warna yang tidak pernah ada.
+ *
+ * Seri terbaru di paling atas. Tambahkan seri baru di atas saat Apple merilisnya.
  */
 class AppleCatalog
 {
@@ -141,7 +143,7 @@ class AppleCatalog
     ];
 
     /**
-     * Separator between storage and color in a unit's variant text.
+     * Pemisah antara penyimpanan dan warna di teks varian, misalnya "128 GB · Black".
      */
     public const VARIANT_SEPARATOR = ' · ';
 
@@ -154,7 +156,7 @@ class AppleCatalog
     }
 
     /**
-     * Look up a model by its exact name.
+     * Cari satu model berdasarkan nama persisnya, atau null kalau tidak ada.
      *
      * @return array{name: string, storages: list<string>, colors: list<string>}|null
      */
@@ -172,7 +174,7 @@ class AppleCatalog
     }
 
     /**
-     * Determine whether a "storage · color" variant exists for a model.
+     * Apakah kombinasi "penyimpanan · warna" itu resmi ada untuk model ini?
      */
     public static function hasVariant(string $modelName, string $variant): bool
     {

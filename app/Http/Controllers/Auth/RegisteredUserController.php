@@ -11,12 +11,21 @@ use Illuminate\Support\Facades\Auth;
 use Inertia\Inertia;
 use Inertia\Response;
 
+/**
+ * PENDAFTARAN AKUN PEMBELI
+ *
+ * URL:
+ *  GET  /register → create : halaman daftar
+ *  POST /register → store  : buat akun lalu langsung login
+ *
+ * Hanya pembeli yang bisa mendaftar sendiri. Akun kasir dibuat oleh pemilik.
+ */
 class RegisteredUserController extends Controller
 {
     use RedirectsByRole;
 
     /**
-     * Show the buyer sign-up page.
+     * Tampilkan halaman daftar.
      */
     public function create(): Response
     {
@@ -24,7 +33,9 @@ class RegisteredUserController extends Controller
     }
 
     /**
-     * Create a buyer account and sign it in.
+     * Buat akun pembeli dan langsung login.
+     * Peran otomatis BUYER (nilai bawaan di model User), karena kolom role
+     * tidak bisa diisi dari formulir.
      */
     public function store(RegisterRequest $request): RedirectResponse
     {

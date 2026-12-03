@@ -1,5 +1,8 @@
 export type UnitStatus = 'AVAILABLE' | 'BOOKING' | 'SOLD';
 
+/** What kind of device a unit is. An iPad is a tablet from Apple. */
+export type ProductCategory = 'PHONE' | 'WATCH' | 'TABLET';
+
 export type Brand = {
     id: number;
     name: string;
@@ -14,9 +17,13 @@ export type Product = {
     id: number;
     brand_id: number;
     brand?: Brand;
+    category: ProductCategory;
     name: string;
     slug: string;
-    /** Only serialized for admin screens; hidden from the storefront. */
+    /**
+     * IMEI, or a serial number for a watch or tablet without one. Only
+     * serialized for admin screens; hidden from the storefront.
+     */
     imei?: string;
     masked_imei: string;
     variant: string;

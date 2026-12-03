@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\Enums\ProductCategory;
 use App\Enums\UnitStatus;
 use App\Models\Brand;
 use App\Models\Product;
@@ -29,6 +30,7 @@ class ProductFactory extends Factory
 
         return [
             'brand_id' => Brand::factory(),
+            'category' => ProductCategory::Phone,
             'name' => $name,
             'slug' => Str::slug(implode(' ', [$name, $variant, Str::substr($imei, -4)])),
             'variant' => $variant,
@@ -61,6 +63,31 @@ class ProductFactory extends Factory
     {
         return $this->state(fn (array $attributes): array => [
             'is_featured' => true,
+        ]);
+    }
+
+    /**
+     * Indicate that the unit is a smartwatch, identified by its serial number.
+     */
+    public function watch(): static
+    {
+        return $this->state(fn (array $attributes): array => [
+            'category' => ProductCategory::Watch,
+            'name' => 'Galaxy Watch 6',
+            'variant' => '44 mm · Graphite',
+            'imei' => strtoupper(fake()->unique()->bothify('R??#######')),
+        ]);
+    }
+
+    /**
+     * Indicate that the unit is a tablet.
+     */
+    public function tablet(): static
+    {
+        return $this->state(fn (array $attributes): array => [
+            'category' => ProductCategory::Tablet,
+            'name' => 'Galaxy Tab S9',
+            'variant' => '8 GB / 128 GB · Graphite',
         ]);
     }
 

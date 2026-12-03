@@ -8,11 +8,15 @@ use Illuminate\Support\Facades\Route;
 
 /*
 |--------------------------------------------------------------------------
-| Store Owner Routes
+| DAFTAR ALAMAT (ROUTE) HALAMAN PEMILIK
 |--------------------------------------------------------------------------
 |
-| Registered under the "admin" prefix and "admin." name prefix. Only the
-| owner may open them.
+| File ini didaftarkan di bootstrap/app.php dengan awalan:
+|  - alamat : /admin/...
+|  - nama   : admin....
+| Jadi 'dashboard' di bawah berarti /admin/dashboard dengan nama admin.dashboard.
+|
+| Semua halaman di sini wajib login (auth) dan hanya untuk pemilik (role:OWNER).
 |
 */
 
@@ -21,6 +25,7 @@ Route::middleware(['auth', 'role:OWNER'])->group(function (): void {
 
     Route::get('reports', SalesReportController::class)->name('reports.index');
 
+    // Akun kasir: /admin/cashiers/...
     Route::name('cashiers.')->prefix('cashiers')->group(function (): void {
         Route::get('/', [CashierController::class, 'index'])->name('index');
         Route::post('/', [CashierController::class, 'store'])->name('store');
@@ -28,6 +33,8 @@ Route::middleware(['auth', 'role:OWNER'])->group(function (): void {
         Route::patch('{cashier}/password', [CashierController::class, 'updatePassword'])->name('password');
     });
 
+    // Unit HP: /admin/products/...
+    // Ubah unit memakai POST (bukan PATCH) karena formulirnya mengirim file foto.
     Route::name('products.')->prefix('products')->group(function (): void {
         Route::get('/', [ProductController::class, 'index'])->name('index');
         Route::get('create', [ProductController::class, 'create'])->name('create');

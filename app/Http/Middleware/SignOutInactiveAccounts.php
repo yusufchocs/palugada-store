@@ -9,8 +9,12 @@ use Illuminate\Support\Facades\Auth;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * An account the owner switches off loses access at once, even where it is
- * still signed in.
+ * KELUARKAN AKUN YANG DINONAKTIFKAN
+ *
+ * Berjalan di SETIAP halaman (didaftarkan di bootstrap/app.php).
+ *
+ * Kalau pemilik menonaktifkan akun kasir, kasir itu langsung dikeluarkan pada
+ * halaman berikutnya yang ia buka, walaupun ia sedang login.
  */
 class SignOutInactiveAccounts
 {

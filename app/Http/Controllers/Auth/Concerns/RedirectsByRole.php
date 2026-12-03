@@ -5,11 +5,21 @@ namespace App\Http\Controllers\Auth\Concerns;
 use App\Models\User;
 use Illuminate\Http\Request;
 
+/**
+ * TUJUAN SETELAH LOGIN ATAU DAFTAR
+ *
+ * Dipakai oleh controller login (AuthenticatedSessionController) dan
+ * controller daftar (RegisteredUserController).
+ */
 trait RedirectsByRole
 {
     /**
-     * The page asked for before signing in or up, unless the role may not open
-     * it; otherwise the role's own page.
+     * Ke mana user diarahkan setelah login.
+     *
+     * Kalau sebelumnya user mencoba membuka halaman tertentu (misalnya
+     * /keranjang) lalu diminta login, ia dikembalikan ke halaman itu, asalkan
+     * perannya boleh membukanya. Kalau tidak, ia diarahkan ke halaman utama
+     * perannya (lihat UserRole::homeRoute()).
      */
     private function destination(Request $request, User $user): string
     {

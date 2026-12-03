@@ -20,6 +20,7 @@ import {
 } from 'react';
 
 type ProductFormData = {
+    category: string;
     brand_id: string;
     name: string;
     imei: string;
@@ -49,6 +50,7 @@ const UPLOADABLE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
 export default function ProductForm({
     product,
+    categories,
     brands,
     statuses,
     qcItems,
@@ -59,6 +61,7 @@ export default function ProductForm({
     appleSeries,
 }: {
     product: Product | null;
+    categories: SelectOption[];
     brands: SelectOption[];
     statuses: SelectOption[];
     qcItems: SelectOption[];
@@ -76,6 +79,7 @@ export default function ProductForm({
     const errorSummary = useRef<HTMLDivElement>(null);
 
     const form = useForm<ProductFormData>({
+        category: product?.category ?? 'PHONE',
         brand_id: product?.brand_id?.toString() ?? '',
         name: product?.name ?? '',
         imei: product?.imei ?? '',
@@ -248,15 +252,18 @@ export default function ProductForm({
                 <Section title="Identitas Unit">
                     <UnitIdentityFields
                         value={{
+                            category: data.category,
                             brand_id: data.brand_id,
                             name: data.name,
                             variant: data.variant,
                         }}
                         errors={{
+                            category: errors.category,
                             brand_id: errors.brand_id,
                             name: errors.name,
                             variant: errors.variant,
                         }}
+                        categories={categories}
                         brands={brands}
                         appleBrandIds={appleBrandIds}
                         appleSeries={appleSeries}
@@ -292,11 +299,21 @@ export default function ProductForm({
                         />
                     </FormField>
 
-                    <FormField label="IMEI" error={errors.imei} htmlFor="imei">
+                    <FormField
+                        label={
+                            data.category === 'PHONE'
+                                ? 'IMEI'
+                                : 'IMEI / Nomor Seri'
+                        }
+                        error={errors.imei}
+                        htmlFor="imei"
+                    >
                         <input
                             id="imei"
                             type="text"
-                            inputMode="numeric"
+                            inputMode={
+                                data.category === 'PHONE' ? 'numeric' : 'text'
+                            }
                             value={data.imei}
                             onChange={(event) =>
                                 setData('imei', event.target.value)

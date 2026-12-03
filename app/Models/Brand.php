@@ -11,6 +11,10 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 
 /**
+ * MODEL BRAND: MEREK HP (tabel `brands`)
+ *
+ * Contoh: Apple, Samsung, Xiaomi. Daftar awalnya diisi oleh BrandSeeder.
+ *
  * @property int $id
  * @property string $name
  * @property string $slug
@@ -24,7 +28,7 @@ class Brand extends Model
     use HasFactory;
 
     /**
-     * Units belonging to this brand.
+     * Semua unit dengan merek ini.
      *
      * @return HasMany<Product, $this>
      */
@@ -34,8 +38,9 @@ class Brand extends Model
     }
 
     /**
-     * Apple units are entered from the official iPhone list; other brands
-     * are typed in freely.
+     * Apakah merek ini Apple?
+     * Unit Apple harus dipilih dari daftar iPhone resmi (AppleCatalog),
+     * sedangkan merek lain boleh diketik bebas.
      */
     public function isApple(): bool
     {
@@ -43,7 +48,7 @@ class Brand extends Model
     }
 
     /**
-     * Resolve route bindings by slug for catalog filter URLs.
+     * Filter katalog memakai slug merek, bukan id: ?brand=samsung
      */
     public function getRouteKeyName(): string
     {

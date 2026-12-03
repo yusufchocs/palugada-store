@@ -8,11 +8,16 @@ use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 
+/**
+ * HALAMAN "AKUN SAYA" (khusus pembeli)
+ *
+ * URL: GET /akun
+ *
+ * Halaman tujuan pembeli setelah login. Berisi nomor WhatsApp dan daftar
+ * semua pesanannya, terbaru di atas.
+ */
 class AccountController extends Controller
 {
-    /**
-     * The signed in buyer's own page.
-     */
     public function __invoke(Request $request): Response
     {
         /** @var User $user */

@@ -147,15 +147,27 @@ export default function PaymentForm({
                         <ExampleQris />
                     )
                 ) : (
-                    <dl className="text-sm">
-                        <dt className="text-muted">{payment.bank_name}</dt>
-                        <dd className="mt-1 text-2xl font-semibold tracking-wide">
-                            {payment.account_number}
-                        </dd>
-                        <dd className="text-muted">
-                            a.n. {payment.account_name}
-                        </dd>
-                    </dl>
+                    <div className="divide-y divide-border">
+                        {payment.banks.length > 1 && (
+                            <p className="pb-3 text-sm text-muted">
+                                Transfer ke salah satu rekening ini.
+                            </p>
+                        )}
+                        {payment.banks.map((bank) => (
+                            <dl
+                                key={`${bank.name}-${bank.account_number}`}
+                                className="py-3 text-sm first:pt-0 last:pb-0"
+                            >
+                                <dt className="text-muted">{bank.name}</dt>
+                                <dd className="mt-1 text-2xl font-semibold tracking-wide">
+                                    {bank.account_number}
+                                </dd>
+                                <dd className="text-muted">
+                                    a.n. {bank.account_name}
+                                </dd>
+                            </dl>
+                        ))}
+                    </div>
                 )}
                 <p className="mt-3 text-sm text-muted">
                     Bayar tepat{' '}

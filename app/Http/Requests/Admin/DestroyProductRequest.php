@@ -5,13 +5,20 @@ namespace App\Http\Requests\Admin;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Str;
 
+/**
+ * VALIDASI HAPUS UNIT PERMANEN (pemilik)
+ *
+ * Pemilik wajib mengetik kata "hapus" sebagai konfirmasi, supaya unit tidak
+ * terhapus karena salah klik.
+ */
 class DestroyProductRequest extends FormRequest
 {
-    /**
-     * The word an admin types to confirm a permanent deletion.
-     */
+    /** Kata yang harus diketik untuk mengonfirmasi penghapusan. */
     public const CONFIRMATION_WORD = 'hapus';
 
+    /**
+     * Rapikan ketikan: hapus spasi dan jadikan huruf kecil, jadi "Hapus " tetap diterima.
+     */
     protected function prepareForValidation(): void
     {
         $this->merge([
@@ -20,8 +27,6 @@ class DestroyProductRequest extends FormRequest
     }
 
     /**
-     * Get the validation rules that apply to the request.
-     *
      * @return array<string, mixed>
      */
     public function rules(): array
@@ -32,8 +37,6 @@ class DestroyProductRequest extends FormRequest
     }
 
     /**
-     * Get custom messages for validator errors.
-     *
      * @return array<string, string>
      */
     public function messages(): array

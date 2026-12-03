@@ -2,53 +2,34 @@
 
 namespace App\Http\Requests\Admin;
 
-use App\Enums\UnitStatus;
 use App\Http\Requests\Admin\Concerns\ValidatesUnitEntry;
-use App\Models\Product;
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
+/**
+ * VALIDASI FORMULIR "TAMBAH UNIT" (pemilik)
+ *
+ * Aturan isian data unit ada di trait ValidatesUnitEntry. Di sini hanya
+ * aturan foto: unit baru wajib punya minimal satu foto.
+ */
 class StoreProductRequest extends FormRequest
 {
     use ValidatesUnitEntry;
 
     /**
-     * Get the validation rules that apply to the request.
-     *
      * @return array<string, mixed>
      */
     public function rules(): array
     {
         return [
-            'brand_id' => ['required', 'integer', Rule::exists('brands', 'id')],
-            'name' => ['required', 'string', 'max:150'],
-            'variant' => $this->variantRules(),
-            'price' => $this->priceRules(),
-            'imei' => ['required', 'string', 'digits_between:14,16', Rule::unique('products', 'imei')],
-            'battery_health' => ['nullable', 'integer', 'between:0,100'],
-            'icloud_status' => ['nullable', 'string', 'max:100'],
-            'region' => ['nullable', 'string', 'max:100'],
-            'true_tone' => ['nullable', Rule::in(Product::SENSOR_STATES)],
-            'face_id' => ['nullable', Rule::in(Product::SENSOR_STATES)],
-            'physical_condition' => ['nullable', 'string', 'max:255'],
-            'completeness' => ['nullable', 'string', 'max:255'],
-            'service_history' => ['nullable', 'string', 'max:255'],
-            'qc_passed' => ['required', 'boolean'],
-            'qc_checklist' => ['nullable', 'array'],
-            'qc_checklist.*' => ['string', 'distinct', Rule::in(array_keys(Product::QC_CHECKLIST))],
-            'qc_notes' => ['nullable', 'string', 'max:2000'],
-            'warranty_days' => ['required', 'integer', 'between:0,365'],
-            'is_featured' => ['required', 'boolean'],
-            'is_hidden' => ['nullable', 'boolean'],
-            'status' => ['required', Rule::enum(UnitStatus::class)],
-            'images' => ['nullable', 'array', 'max:'.config('palugada.products.max_images')],
+            ...$this->unitRules(),
+            'images' => ['nullable', 'array', 'max:'.$this->maxImages()],
             'images.*' => $this->photoRules(),
         ];
     }
 
     /**
-     * Configure the validator instance.
+     * Pengecekan tambahan setelah aturan dasar dijalankan.
      */
     public function withValidator(Validator $validator): void
     {
@@ -59,29 +40,5 @@ class StoreProductRequest extends FormRequest
                 $validator->errors()->add('images', 'Unggah minimal satu foto kondisi asli unit.');
             }
         });
-    }
-
-    /**
-     * On this form "name" is the phone model, not a person's name.
-     *
-     * @return array<string, string>
-     */
-    public function attributes(): array
-    {
-        return ['name' => 'model'];
-    }
-
-    /**
-     * Get custom messages for validator errors.
-     *
-     * @return array<string, string>
-     */
-    public function messages(): array
-    {
-        return [
-            ...$this->photoMessages(),
-            ...$this->variantMessages(),
-            ...$this->priceMessages(),
-        ];
     }
 }

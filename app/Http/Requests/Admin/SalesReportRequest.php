@@ -7,20 +7,28 @@ use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Validator;
 
+/**
+ * VALIDASI PERIODE LAPORAN PENJUALAN (pemilik)
+ *
+ * Isian: from (tanggal awal) dan to (tanggal akhir), format YYYY-MM-DD.
+ *  - Kalau kosong: awal bulan ini sampai hari ini.
+ *  - Tanggal akhir tidak boleh sebelum tanggal awal.
+ *  - Rentang maksimal 366 hari.
+ */
 class SalesReportRequest extends FormRequest
 {
-    /** The longest period one report may cover, in days. */
+    /** Rentang terpanjang satu laporan, dalam hari. */
     private const MAX_DAYS = 366;
 
     /**
-     * A bad period returns to the report of the current month.
+     * Kalau periodenya salah, kembali ke laporan bulan ini.
      *
      * @var string
      */
     protected $redirectRoute = 'admin.reports.index';
 
     /**
-     * Without a period the report covers this month up to today.
+     * Isi periode bawaan kalau tanggal tidak dikirim.
      */
     protected function prepareForValidation(): void
     {
@@ -43,6 +51,9 @@ class SalesReportRequest extends FormRequest
         ];
     }
 
+    /**
+     * Pengecekan tambahan: panjang rentang tanggal.
+     */
     public function withValidator(Validator $validator): void
     {
         $validator->after(function (Validator $validator): void {

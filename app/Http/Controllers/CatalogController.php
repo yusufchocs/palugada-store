@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\ProductCategory;
 use App\Enums\UnitStatus;
 use App\Models\Brand;
 use App\Models\Product;
@@ -12,35 +13,41 @@ use Inertia\Inertia;
 use Inertia\Response;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
+/**
+ * KATALOG (terbuka untuk semua pengunjung, tanpa login)
+ *
+ * URL:
+ *  GET /products         → index : daftar unit, bisa difilter
+ *  GET /products/{slug}  → show  : detail satu unit
+ *
+ * Filter yang bisa dipakai di URL:
+ *  ?category=watch  jenis perangkat: phone (HP), watch (smartwatch), tablet
+ *  ?brand=samsung   merek (atau "android" untuk semua selain Apple)
+ *  ?storage=128 GB  ukuran penyimpanan
+ *  ?search=iphone   cari nama model
+ *  ?ready=1         hanya unit yang Ready
+ */
 class CatalogController extends Controller
 {
     /**
-     * Browse the units on the storefront, newest first.
+     * Daftar unit di katalog, 12 per halaman, terbaru di atas.
      */
     public function index(Request $request): Response
     {
+        $category = ProductCategory::fromSlug((string) $request->string('category'));
         $brandSlug = trim((string) $request->string('brand'));
         $storage = trim((string) $request->string('storage'));
         $search = trim((string) $request->string('search'));
         $readyOnly = $request->boolean('ready');
 
+        // Setiap baris "when" hanya dijalankan kalau filternya diisi.
         $products = Product::query()
             ->listed()
             ->with('brand:id,name,slug')
-            // "android" is not a brand: it means every phone that is not Apple's.
-            ->when($brandSlug !== '', fn (Builder $query) => $query->whereHas(
-                'brand',
-                fn (Builder $brand) => $brandSlug === 'android'
-                    ? $brand->where('slug', '!=', 'apple')
-                    : $brand->where('slug', $brandSlug),
-            ))
-            // Match the whole size: "8 GB" must not also find "128 GB".
-            ->when($storage !== '', fn (Builder $query) => $query->where(
-                fn (Builder $variant) => $variant
-                    ->where('variant', $storage)
-                    ->orWhere('variant', 'like', "{$storage} · %"),
-            ))
-            ->when($search !== '', fn (Builder $query) => $query->whereLike('name', "%{$search}%", caseSensitive: false))
+            ->when($category !== null, fn (Builder $query) => $query->ofCategory($category))
+            ->when($brandSlug !== '', fn (Builder $query) => $query->ofBrand($brandSlug))
+            ->when($storage !== '', fn (Builder $query) => $query->withStorage($storage))
+            ->when($search !== '', fn (Builder $query) => $query->nameContains($search))
             ->when($readyOnly, fn (Builder $query) => $query->where('status', UnitStatus::Available))
             ->latest('created_at')
             ->paginate(12)
@@ -48,12 +55,21 @@ class CatalogController extends Controller
 
         return Inertia::render('products/index', [
             'products' => $products,
+            'categories' => array_map(
+                fn (ProductCategory $option): array => ['value' => $option->slug(), 'label' => $option->label()],
+                ProductCategory::cases(),
+            ),
+            // Hanya merek yang punya unit di katalog (dan di jenis perangkat
+            // yang dipilih) yang ditampilkan sebagai pilihan.
             'brands' => Brand::query()
-                ->whereHas('products', fn (Builder $query) => $query->listed())
+                ->whereHas('products', fn (Builder $query) => $query
+                    ->listed()
+                    ->when($category !== null, fn (Builder $query) => $query->ofCategory($category)))
                 ->orderBy('name')
                 ->get(['id', 'name', 'slug']),
-            'storageOptions' => $this->storageOptions(),
+            'storageOptions' => $this->storageOptions($category),
             'filters' => [
+                'category' => $category?->slug(),
                 'brand' => $brandSlug !== '' ? $brandSlug : null,
                 'storage' => $storage !== '' ? $storage : null,
                 'search' => $search !== '' ? $search : null,
@@ -63,7 +79,9 @@ class CatalogController extends Controller
     }
 
     /**
-     * Show one unit with its gallery, QC results and warranty terms.
+     * Detail satu unit: galeri foto, hasil QC, garansi, dan 4 unit lain dari
+     * merek dan jenis perangkat yang sama.
+     * Unit yang sudah terjual atau disembunyikan menjawab 404 (tidak ditemukan).
      */
     public function show(Request $request, Product $product): Response
     {
@@ -77,6 +95,7 @@ class CatalogController extends Controller
             'relatedProducts' => Product::query()
                 ->listed()
                 ->whereBelongsTo($product->brand)
+                ->ofCategory($product->category)
                 ->whereKeyNot($product->id)
                 ->with('brand:id,name')
                 ->take(4)
@@ -85,17 +104,22 @@ class CatalogController extends Controller
     }
 
     /**
-     * The storage sizes in stock, smallest first.
+     * Ukuran penyimpanan yang ada di katalog (di jenis perangkat yang dipilih),
+     * dari yang terkecil. Varian "128 GB · Black" diambil bagian sebelum " · ",
+     * yaitu "128 GB". Ukuran yang bukan GB/TB, seperti "44 mm" pada smartwatch,
+     * tidak ikut karena bukan ukuran penyimpanan.
      *
      * @return list<string>
      */
-    private function storageOptions(): array
+    private function storageOptions(?ProductCategory $category): array
     {
         return array_values(
             Product::query()
                 ->listed()
+                ->when($category !== null, fn (Builder $query) => $query->ofCategory($category))
                 ->pluck('variant')
                 ->map(fn (string $variant): string => Str::before($variant, ' · '))
+                ->filter(fn (string $size): bool => $this->gigabytes($size) > 0)
                 ->unique()
                 ->sortBy(fn (string $size): int => $this->gigabytes($size))
                 ->all(),
@@ -103,7 +127,9 @@ class CatalogController extends Controller
     }
 
     /**
-     * The last size named in a label, so "8 GB / 256 GB" sorts by its storage.
+     * Ubah label ukuran menjadi angka GB untuk pengurutan.
+     * Yang dipakai adalah ukuran terakhir, jadi "8 GB / 256 GB" diurutkan sebagai 256.
+     * "1 TB" dihitung 1024 GB.
      */
     private function gigabytes(string $size): int
     {

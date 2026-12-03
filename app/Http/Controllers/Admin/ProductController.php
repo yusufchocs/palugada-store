@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Enums\ProductCategory;
 use App\Enums\UnitStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\DestroyProductRequest;
@@ -12,40 +13,60 @@ use App\Models\Brand;
 use App\Models\Order;
 use App\Models\Product;
 use App\Support\AppleCatalog;
+use App\Support\ProductPhotos;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
 
+/**
+ * KELOLA UNIT HP (khusus pemilik)
+ *
+ * URL (semua diawali /admin/products):
+ *  GET    /                → index          : daftar unit, bisa dicari dan difilter
+ *  GET    /create          → create         : formulir tambah unit
+ *  POST   /                → store          : simpan unit baru
+ *  GET    /{id}/edit       → edit           : formulir ubah unit
+ *  POST   /{id}            → update         : simpan perubahan unit
+ *  PATCH  /{id}/featured   → toggleFeatured : jadikan / lepas unggulan
+ *  PATCH  /{id}/status     → updateStatus   : Ready / Booking / Terjual
+ *  PATCH  /{id}/archive    → archive        : arsipkan (tandai terjual)
+ *  DELETE /{id}            → destroy        : hapus permanen
+ *
+ * Aturan penting: unit yang sedang ada di pesanan web tidak boleh diubah
+ * statusnya, diarsipkan, atau dihapus di sini. Pesanannya harus diselesaikan
+ * atau dibatalkan dulu di Meja Kasir.
+ */
 class ProductController extends Controller
 {
     /**
-     * List the catalog with search and status filters.
+     * Daftar semua unit, 15 per halaman, terbaru di atas.
+     * Bisa dicari berdasarkan nama atau IMEI, dan difilter berdasarkan status.
      */
     public function index(Request $request): Response|RedirectResponse
     {
         $search = trim((string) $request->string('search'));
-        $statusStr = strtoupper(trim((string) $request->string('status')));
-        $status = UnitStatus::tryFrom($statusStr);
+        $status = UnitStatus::tryFrom(strtoupper(trim((string) $request->string('status'))));
 
         $products = Product::query()
             ->with('brand:id,name')
-            ->when($search !== '', fn ($query) => $query->where(
-                fn ($query) => $query
+            ->when($search !== '', fn (Builder $query) => $query->where(
+                fn (Builder $query) => $query
                     ->whereLike('name', "%{$search}%", caseSensitive: false)
                     ->orWhereLike('imei', "%{$search}%", caseSensitive: false)
             ))
-            ->when($status instanceof UnitStatus, fn ($query) => $query->where('status', $status))
+            ->when($status !== null, fn (Builder $query) => $query->where('status', $status))
             ->latest('created_at')
             ->paginate(15)
             ->withQueryString()
+            // Pemilik boleh melihat IMEI lengkap (pembeli hanya melihat yang disamarkan).
             ->through(fn (Product $product): Product => $product->makeVisible('imei'));
 
-        // Archiving or deleting the only unit on the last page leaves it empty.
+        // Kalau unit terakhir di halaman terakhir diarsipkan atau dihapus,
+        // halaman itu menjadi kosong. Pindahkan ke halaman terakhir yang masih ada isinya.
         if ($products->isEmpty() && $products->currentPage() > 1) {
             return redirect()->to($products->url($products->lastPage()));
         }
@@ -61,7 +82,7 @@ class ProductController extends Controller
     }
 
     /**
-     * Show the form for entering a new unit.
+     * Tampilkan formulir tambah unit.
      */
     public function create(): Response
     {
@@ -72,22 +93,21 @@ class ProductController extends Controller
     }
 
     /**
-     * Store a newly entered unit.
+     * Simpan unit baru.
+     *
+     * Alur:
+     *  1. Isian sudah diperiksa oleh StoreProductRequest.
+     *  2. Simpan data unit dulu, supaya unit mendapat id.
+     *  3. Simpan foto ke folder products/{id}/, lalu catat lokasinya.
      */
     public function store(StoreProductRequest $request): RedirectResponse
     {
-        $data = $request->validated();
-
-        /** @var array<int, UploadedFile> $uploads */
-        $uploads = $request->file('images', []);
-
-        $product = new Product($this->attributesFrom($data));
-        $product->slug = Product::slugFor($data['name'], $data['variant'], $data['imei']);
+        $product = new Product($request->unitAttributes());
+        $product->slug = Product::slugFor($product->name, $product->variant, $product->imei);
         $product->created_by_admin = (int) Auth::id();
         $product->save();
 
-        // Each unit keeps its photos in a folder of its own, named by its id.
-        $product->images = $this->storeImages($uploads, $product->id);
+        $product->images = ProductPhotos::store($this->uploadedPhotos($request), $product);
         $product->save();
 
         return redirect()
@@ -96,7 +116,7 @@ class ProductController extends Controller
     }
 
     /**
-     * Show the form for editing an existing unit.
+     * Tampilkan formulir ubah unit.
      */
     public function edit(Product $product): Response
     {
@@ -107,28 +127,28 @@ class ProductController extends Controller
     }
 
     /**
-     * Update an existing unit, replacing any photo the admin removed.
+     * Simpan perubahan unit.
+     *
+     * Alur:
+     *  1. Isian sudah diperiksa oleh UpdateProductRequest.
+     *  2. Foto = foto lama yang dipertahankan + foto baru. Foto pertama menjadi
+     *     foto utama di katalog.
+     *  3. Simpan perubahan.
+     *  4. Baru setelah berhasil disimpan, hapus file foto yang dibuang, supaya
+     *     tidak ada foto yang hilang kalau penyimpanan gagal.
      */
     public function update(UpdateProductRequest $request, Product $product): RedirectResponse
     {
-        $data = $request->validated();
+        /** @var list<string> $keptPhotos */
+        $keptPhotos = array_values($request->validated('kept_images') ?? []);
+        $removedPhotos = array_values(array_diff($product->images, $keptPhotos));
 
-        /** @var array<int, string> $kept */
-        $kept = array_values($data['kept_images'] ?? []);
-
-        /** @var array<int, UploadedFile> $uploads */
-        $uploads = $request->file('images', []);
-
-        $removed = array_values(array_diff($product->images, $kept));
-
-        $product->fill($this->attributesFrom($data));
-        $product->slug = Product::slugFor($data['name'], $data['variant'], $data['imei'], $product->id);
-        // The first photo in this list is the one the catalog shows.
-        $product->images = [...$kept, ...$this->storeImages($uploads, $product->id)];
+        $product->fill($request->unitAttributes());
+        $product->slug = Product::slugFor($product->name, $product->variant, $product->imei, $product->id);
+        $product->images = [...$keptPhotos, ...ProductPhotos::store($this->uploadedPhotos($request), $product)];
         $product->save();
 
-        // Only after the save: a failed update must not lose any photo.
-        $this->deleteImages($removed);
+        ProductPhotos::delete($removedPhotos);
 
         return redirect()
             ->route('admin.products.index')
@@ -136,7 +156,8 @@ class ProductController extends Controller
     }
 
     /**
-     * Toggle whether the unit appears in the home page featured section.
+     * Jadikan unit sebagai unggulan di beranda, atau lepaskan.
+     * Unit yang sudah terjual tidak bisa dijadikan unggulan.
      */
     public function toggleFeatured(Product $product): RedirectResponse
     {
@@ -152,20 +173,20 @@ class ProductController extends Controller
     }
 
     /**
-     * Book a unit, release it again, or mark it sold, for sales made outside
-     * the web. A unit held by a web order is changed through that order.
+     * Ubah status unit secara manual: Ready, Booking (Tidak Ready), atau Terjual.
+     * Dipakai untuk penjualan di luar web, misalnya pembeli datang langsung ke toko.
      */
     public function updateStatus(UpdateProductStatusRequest $request, Product $product): RedirectResponse
     {
         $status = UnitStatus::from((string) $request->validated('status'));
 
-        if ($status !== $product->status && $refusal = $this->heldByOrder($product)) {
+        if ($status !== $product->status && $refusal = $this->refusalIfInOrder($product)) {
             return back()->with('status', $refusal);
         }
 
         $product->update([
             'status' => $status,
-            // A sold unit has left the store, so it stops being featured.
+            // Unit terjual sudah keluar dari toko, jadi tidak lagi unggulan.
             ...($status === UnitStatus::Sold ? ['is_featured' => false] : []),
         ]);
 
@@ -177,12 +198,12 @@ class ProductController extends Controller
     }
 
     /**
-     * Archive a unit: it is marked as sold and leaves the storefront, but its
-     * record and photos are kept.
+     * Arsipkan unit: ditandai terjual dan hilang dari katalog, tetapi data dan
+     * fotonya tetap disimpan.
      */
     public function archive(Product $product): RedirectResponse
     {
-        if ($refusal = $this->heldByOrder($product)) {
+        if ($refusal = $this->refusalIfInOrder($product)) {
             return back()->with('status', $refusal);
         }
 
@@ -196,32 +217,32 @@ class ProductController extends Controller
     }
 
     /**
-     * Delete a unit and its photos for good. The request carries a typed
-     * confirmation, so a stray click cannot do this.
+     * Hapus unit beserta fotonya secara permanen.
+     * DestroyProductRequest mewajibkan pemilik mengetik "hapus" sebagai konfirmasi.
+     *
+     * Data dihapus lebih dulu. Kalau penghapusan data gagal, foto tetap aman.
      */
     public function destroy(DestroyProductRequest $request, Product $product): RedirectResponse
     {
-        if ($refusal = $this->heldByOrder($product)) {
+        if ($refusal = $this->refusalIfInOrder($product)) {
             return back()->with('status', $refusal);
         }
 
         $photos = $product->images;
-        $directory = $product->imagesDirectory();
 
-        // The record goes first: if that fails, the photos must survive.
         $product->delete();
 
-        $this->deleteImages($photos);
-        Storage::disk(Product::imagesDisk())->deleteDirectory($directory);
+        ProductPhotos::delete($photos);
+        ProductPhotos::deleteFolder($product);
 
         return back(fallback: route('admin.products.index'))
             ->with('status', "Unit {$product->name} dihapus permanen.");
     }
 
     /**
-     * Why the unit's stock state cannot be changed here, if an order holds it.
+     * Pesan penolakan kalau unit sedang dipegang pesanan web, atau null kalau tidak.
      */
-    private function heldByOrder(Product $product): ?string
+    private function refusalIfInOrder(Product $product): ?string
     {
         $order = Order::holding($product);
 
@@ -231,96 +252,36 @@ class ProductController extends Controller
     }
 
     /**
-     * Map validated input onto the model's own attributes.
+     * File foto baru yang diunggah di formulir.
      *
-     * @param  array<string, mixed>  $data
-     * @return array<string, mixed>
+     * @return array<int, UploadedFile>
      */
-    private function attributesFrom(array $data): array
+    private function uploadedPhotos(Request $request): array
     {
-        $attributes = [
-            'brand_id' => $data['brand_id'],
-            'name' => $data['name'],
-            'imei' => $data['imei'],
-            'variant' => $data['variant'],
-            'price' => $data['price'],
-            'battery_health' => $data['battery_health'] ?? null,
-            'icloud_status' => $data['icloud_status'] ?? 'Aman · sudah logout',
-            'region' => $data['region'] ?? 'Indonesia (PA/A)',
-            'true_tone' => $data['true_tone'] ?? 'Berfungsi',
-            'face_id' => $data['face_id'] ?? 'Berfungsi',
-            'physical_condition' => $data['physical_condition'] ?? 'Sangat baik, mulus',
-            'completeness' => $data['completeness'] ?? 'Unit, kabel charger, box',
-            'service_history' => $data['service_history'] ?? 'Belum pernah servis',
-            'qc_passed' => $data['qc_passed'],
-            'qc_checklist' => array_values($data['qc_checklist'] ?? []),
-            'qc_notes' => $data['qc_notes'] ?? null,
-            'warranty_days' => $data['warranty_days'],
-            'is_featured' => $data['status'] !== UnitStatus::Sold->value && $data['is_featured'],
-            'status' => $data['status'],
-        ];
+        /** @var array<int, UploadedFile> $uploads */
+        $uploads = $request->file('images', []);
 
-        // The form has no such field, so an edit must leave the stored value alone.
-        if (array_key_exists('is_hidden', $data)) {
-            $attributes['is_hidden'] = $data['is_hidden'] ?? false;
-        }
-
-        return $attributes;
+        return $uploads;
     }
 
     /**
-     * Store a single image file for a product.
-     */
-    private function storeImage(UploadedFile $upload, int $productId): string
-    {
-        $disk = Storage::disk(Product::imagesDisk());
-        $basePath = (string) config('palugada.products.images_base_path');
-        $directory = trim($basePath, '/').'/'.$productId;
-
-        return (string) $disk->putFileAs(
-            $directory,
-            $upload,
-            Str::uuid7()->toString().'.'.($upload->extension() ?: 'webp'),
-        );
-    }
-
-    /**
-     * Store multiple image files for a product.
-     *
-     * @param  array<int, UploadedFile>  $uploads
-     * @return array<int, string>
-     */
-    private function storeImages(array $uploads, int $productId): array
-    {
-        return array_map(
-            fn (UploadedFile $upload): string => $this->storeImage($upload, $productId),
-            array_values($uploads),
-        );
-    }
-
-    /**
-     * Remove photos that are no longer attached to any unit.
-     *
-     * @param  array<int, string>  $paths
-     */
-    private function deleteImages(array $paths): void
-    {
-        if ($paths === []) {
-            return;
-        }
-
-        Storage::disk(Product::imagesDisk())->delete($paths);
-    }
-
-    /**
-     * Option lists shared by the create and edit forms.
+     * Pilihan-pilihan yang dibutuhkan formulir tambah dan ubah unit
+     * (daftar merek, jenis perangkat, status, checklist QC, daftar iPhone resmi, batas foto).
      *
      * @return array<string, mixed>
      */
     private function formOptions(): array
     {
+        $brands = Brand::query()->orderBy('name')->get(['id', 'name']);
+
         return [
-            'brands' => $this->brandOptions(),
+            'brands' => $brands
+                ->map(fn (Brand $brand): array => ['value' => $brand->id, 'label' => $brand->name])
+                ->all(),
+            'categories' => array_map(
+                fn (ProductCategory $category): array => ['value' => $category->value, 'label' => $category->label()],
+                ProductCategory::cases(),
+            ),
             'statuses' => $this->statusOptions(),
             'qcItems' => collect(Product::QC_CHECKLIST)
                 ->map(fn (string $label, string $value): array => ['value' => $value, 'label' => $label])
@@ -329,7 +290,7 @@ class ProductController extends Controller
             'sensorStates' => Product::SENSOR_STATES,
             'maxImages' => (int) config('palugada.products.max_images'),
             'maxPhotoKilobytes' => Product::maxPhotoKilobytes(),
-            'appleBrandIds' => Brand::query()->get(['id', 'name'])
+            'appleBrandIds' => $brands
                 ->filter(fn (Brand $brand): bool => $brand->isApple())
                 ->pluck('id')
                 ->values()
@@ -339,18 +300,8 @@ class ProductController extends Controller
     }
 
     /**
-     * @return array<int, array{value: int, label: string}>
-     */
-    private function brandOptions(): array
-    {
-        return Brand::query()
-            ->orderBy('name')
-            ->get(['id', 'name'])
-            ->map(fn (Brand $brand): array => ['value' => $brand->id, 'label' => $brand->name])
-            ->all();
-    }
-
-    /**
+     * Pilihan status unit untuk dropdown.
+     *
      * @return array<int, array{value: string, label: string}>
      */
     private function statusOptions(): array

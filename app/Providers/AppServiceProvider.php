@@ -13,10 +13,16 @@ use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
 
+/**
+ * PENGATURAN AWAL APLIKASI
+ *
+ * Method boot() dijalankan sekali setiap kali aplikasi dimulai, sebelum
+ * permintaan apa pun diproses.
+ */
 class AppServiceProvider extends ServiceProvider
 {
     /**
-     * Register any application services.
+     * Tempat mendaftarkan layanan. Saat ini tidak ada yang perlu didaftarkan.
      */
     public function register(): void
     {
@@ -24,18 +30,19 @@ class AppServiceProvider extends ServiceProvider
     }
 
     /**
-     * Bootstrap any application services.
+     * Dijalankan saat aplikasi dimulai.
      */
     public function boot(): void
     {
         $this->configureDefaults();
         $this->configurePasswordResetMail();
 
+        // {cashier} di routes/admin.php otomatis dicari sebagai model User.
         Route::model('cashier', User::class);
     }
 
     /**
-     * Send the password reset email in Indonesian, matching the storefront.
+     * Isi email "lupa password" dalam bahasa Indonesia.
      */
     protected function configurePasswordResetMail(): void
     {
@@ -58,7 +65,12 @@ class AppServiceProvider extends ServiceProvider
     }
 
     /**
-     * Configure default behaviors for production-ready applications.
+     * Pengaturan bawaan:
+     *  - Tanggal memakai CarbonImmutable (tidak berubah tanpa sengaja).
+     *  - Di server produksi, perintah yang menghapus seluruh database diblokir.
+     *  - Di server produksi, password wajib minimal 12 karakter dengan huruf
+     *    besar, huruf kecil, angka, simbol, dan belum pernah bocor di internet.
+     *    Di laptop (lokal) aturan ini dilonggarkan supaya mudah dicoba.
      */
     protected function configureDefaults(): void
     {

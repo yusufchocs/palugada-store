@@ -9,16 +9,24 @@ use Illuminate\Database\Eloquent\Builder;
 use Inertia\Inertia;
 use Inertia\Response;
 
+/**
+ * MEJA KASIR (kasir dan pemilik)
+ *
+ * URL: GET /kasir
+ *
+ * Pesanan dikelompokkan sesuai yang perlu dikerjakan lebih dulu:
+ *  1. review  : bukti bayar yang harus dicek       (PAYMENT_REVIEW)
+ *  2. ready   : sudah lunas, menunggu diambil      (PAID)
+ *  3. pending : belum dibayar                      (PENDING_PAYMENT)
+ *  4. history : 20 pesanan terakhir yang selesai atau batal
+ *
+ * Di kelompok 1-3, yang paling lama menunggu ada di paling atas.
+ */
 class DashboardController extends Controller
 {
-    /**
-     * The cashier's desk, with what needs action first: proofs to check, paid
-     * orders to hand over, orders still unpaid, then the latest finished ones.
-     */
     public function __invoke(): Response
     {
         return Inertia::render('cashier/dashboard', [
-            // Whoever has waited longest comes first.
             'review' => $this->orders(
                 Order::query()->where('status', OrderStatus::PaymentReview)->oldest('proof_uploaded_at')->oldest('id'),
             ),
@@ -39,18 +47,20 @@ class DashboardController extends Controller
     }
 
     /**
-     * The cashier also needs to know who to chat with.
+     * Ambil pesanan dari query, lalu tambahkan data pembeli (supaya kasir tahu
+     * siapa yang harus dihubungi) dan nama kasir yang menerima pembayaran.
      *
      * @param  Builder<Order>  $query
      * @return list<array<string, mixed>>
      */
     private function orders(Builder $query): array
     {
-        return array_values($query->with(['items', 'user:id,name,email,phone', 'confirmer:id,name'])->get()
-            ->map(fn (Order $order): array => [
-                ...$order->summary(),
-                'buyer' => $order->user?->only(['name', 'email', 'phone']),
-                'confirmed_by' => $order->confirmer?->name,
-            ])->all());
+        $orders = $query->with(['items', 'user:id,name,email,phone', 'confirmer:id,name'])->get();
+
+        return array_values($orders->map(fn (Order $order): array => [
+            ...$order->summary(),
+            'buyer' => $order->user?->only(['name', 'email', 'phone']),
+            'confirmed_by' => $order->confirmer?->name,
+        ])->all());
     }
 }

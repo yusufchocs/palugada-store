@@ -60,18 +60,30 @@ export default function Home({
 }) {
     const { store } = usePage().props;
 
-    // The catalog only knows phone brands; for the other categories the
-    // buyer asks the store directly.
+    // Each tile opens the catalog already filtered. An iPhone is a phone from
+    // Apple and an iPad a tablet from Apple; "android" means every other brand.
     const categories = [
         {
             label: 'iPhone',
             image: categoryIphone,
-            brand: 'apple',
+            query: { category: 'phone', brand: 'apple' },
         },
-        { label: 'Android', image: categoryAndroid, brand: 'android' },
-        { label: 'Watch', image: categoryWatch, brand: null },
-        { label: 'iPad', image: categoryIpad, brand: null },
-        { label: 'Tablet', image: categoryTablet, brand: null },
+        {
+            label: 'Android',
+            image: categoryAndroid,
+            query: { category: 'phone', brand: 'android' },
+        },
+        { label: 'Watch', image: categoryWatch, query: { category: 'watch' } },
+        {
+            label: 'iPad',
+            image: categoryIpad,
+            query: { category: 'tablet', brand: 'apple' },
+        },
+        {
+            label: 'Tablet',
+            image: categoryTablet,
+            query: { category: 'tablet', brand: 'android' },
+        },
     ];
 
     const storeDetails = [
@@ -117,31 +129,14 @@ export default function Home({
                         return (
                             <li key={category.label} className="shrink-0">
                                 <Reveal delay={position * 70}>
-                                    {category.brand ? (
-                                        <Link
-                                            href={catalogIndex.url({
-                                                query: {
-                                                    brand: category.brand,
-                                                },
-                                            })}
-                                            className={tile}
-                                        >
-                                            {content}
-                                        </Link>
-                                    ) : (
-                                        <a
-                                            href={whatsappUrl(
-                                                store.whatsapp,
-                                                `Halo Palugada, apakah ada ${category.label} yang tersedia?`,
-                                            )}
-                                            target="_blank"
-                                            rel="noreferrer noopener"
-                                            aria-label={`Tanya ketersediaan ${category.label} via WhatsApp`}
-                                            className={tile}
-                                        >
-                                            {content}
-                                        </a>
-                                    )}
+                                    <Link
+                                        href={catalogIndex.url({
+                                            query: category.query,
+                                        })}
+                                        className={tile}
+                                    >
+                                        {content}
+                                    </Link>
                                 </Reveal>
                             </li>
                         );

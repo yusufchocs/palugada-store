@@ -15,10 +15,17 @@ use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
+/**
+ * LUPA PASSWORD, LANGKAH 2: ISI PASSWORD BARU
+ *
+ * URL:
+ *  GET  /reset-password/{token} → create : halaman isi password baru (dibuka dari email)
+ *  POST /reset-password         → store  : simpan password baru
+ */
 class NewPasswordController extends Controller
 {
     /**
-     * Show the screen for choosing a new password.
+     * Tampilkan halaman isi password baru.
      */
     public function create(Request $request, string $token): Response
     {
@@ -29,7 +36,10 @@ class NewPasswordController extends Controller
     }
 
     /**
-     * Store the new password once the emailed token checks out.
+     * Simpan password baru, kalau token dari email masih berlaku.
+     *
+     * Laravel (Password::broker) yang memeriksa token. Kalau cocok, fungsi di
+     * dalamnya dijalankan untuk menyimpan password dan mengganti token "ingat saya".
      *
      * @throws ValidationException
      */

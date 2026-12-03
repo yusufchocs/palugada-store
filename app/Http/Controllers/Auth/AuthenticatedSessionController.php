@@ -11,12 +11,20 @@ use Illuminate\Support\Facades\Auth;
 use Inertia\Inertia;
 use Inertia\Response;
 
+/**
+ * LOGIN DAN LOGOUT (semua peran memakai halaman yang sama)
+ *
+ * URL:
+ *  GET  /login  → create  : halaman login
+ *  POST /login  → store   : proses login
+ *  POST /logout → destroy : keluar
+ */
 class AuthenticatedSessionController extends Controller
 {
     use RedirectsByRole;
 
     /**
-     * Show the sign-in page shared by every role.
+     * Tampilkan halaman login.
      */
     public function create(): Response
     {
@@ -24,7 +32,13 @@ class AuthenticatedSessionController extends Controller
     }
 
     /**
-     * Open a session and send the account where its role belongs.
+     * Proses login.
+     *
+     * Alur:
+     *  1. LoginRequest memeriksa email + password (dan membatasi percobaan).
+     *  2. Buat ulang ID sesi, supaya ID sesi lama tidak bisa dibajak.
+     *  3. Arahkan ke halaman sesuai peran (pembeli → /akun, kasir → /kasir,
+     *     pemilik → /admin/dashboard).
      */
     public function store(LoginRequest $request): RedirectResponse
     {
@@ -36,7 +50,7 @@ class AuthenticatedSessionController extends Controller
     }
 
     /**
-     * Close the session.
+     * Keluar: hapus sesi dan buat token CSRF baru.
      */
     public function destroy(Request $request): RedirectResponse
     {

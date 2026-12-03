@@ -2,20 +2,33 @@
 
 namespace App\Enums;
 
+/**
+ * STATUS PESANAN (kolom orders.status)
+ *
+ * Urutan normal: PendingPayment → PaymentReview → Paid → Completed.
+ * Pesanan yang belum dibayar bisa berakhir di Cancelled.
+ * Perubahan status hanya terjadi lewat method di app/Models/Order.php.
+ */
 enum OrderStatus: string
 {
-    /** Waiting for the buyer to pay and upload a proof. */
+    /** Menunggu pembeli membayar dan mengunggah bukti. */
     case PendingPayment = 'PENDING_PAYMENT';
-    /** A proof is waiting for the cashier to check it. */
+
+    /** Bukti sudah diunggah dan menunggu dicek kasir. */
     case PaymentReview = 'PAYMENT_REVIEW';
-    /** The money arrived; the buyer has yet to collect. */
+
+    /** Uang sudah diterima; unit menunggu diambil pembeli. */
     case Paid = 'PAID';
-    /** Collected at the store. */
+
+    /** Unit sudah diambil di toko. */
     case Completed = 'COMPLETED';
+
+    /** Dibatalkan sebelum dibayar. */
     case Cancelled = 'CANCELLED';
 
     /**
-     * The states in which an order keeps its units off the shelf.
+     * Status yang membuat unit "terkunci" untuk pesanan ini (tidak bisa dibeli
+     * orang lain dan tidak boleh diubah pemilik).
      *
      * @return list<self>
      */
@@ -25,7 +38,8 @@ enum OrderStatus: string
     }
 
     /**
-     * The states that still wait on a payment.
+     * Status yang masih menunggu pembayaran. Dipakai untuk batas maksimal
+     * 3 pesanan belum lunas per pembeli.
      *
      * @return list<self>
      */
@@ -34,6 +48,9 @@ enum OrderStatus: string
         return [self::PendingPayment, self::PaymentReview];
     }
 
+    /**
+     * Label yang ditampilkan ke pengguna.
+     */
     public function label(): string
     {
         return match ($this) {

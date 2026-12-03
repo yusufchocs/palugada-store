@@ -75,6 +75,66 @@ it('treats android as every brand except apple', function () {
         );
 });
 
+it('filters the catalog by kind of device', function () {
+    Product::factory()->create(['name' => 'Galaxy S22 Ultra']);
+    $watch = Product::factory()->watch()->create();
+    Product::factory()->tablet()->create();
+
+    $this->get(route('products.index', ['category' => 'watch']))
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->has('products.data', 1)
+            ->where('products.data.0.id', $watch->id)
+            ->where('filters.category', 'watch')
+            ->where('categories.1', ['value' => 'watch', 'label' => 'Smartwatch'])
+        );
+});
+
+it('ignores an unknown kind of device', function () {
+    Product::factory()->create();
+    Product::factory()->watch()->create();
+
+    $this->get(route('products.index', ['category' => 'laptop']))
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->has('products.data', 2)
+            ->where('filters.category', null)
+        );
+});
+
+it('finds iPads as tablets from Apple', function () {
+    $apple = Brand::factory()->create(['name' => 'Apple', 'slug' => 'apple']);
+    $samsung = Brand::factory()->create(['name' => 'Samsung', 'slug' => 'samsung']);
+
+    $ipad = Product::factory()->tablet()->for($apple)->create(['name' => 'iPad Air (M2)']);
+    Product::factory()->tablet()->for($samsung)->create();
+    Product::factory()->for($apple)->create(['name' => 'iPhone 13 Pro']);
+
+    $this->get(route('products.index', ['category' => 'tablet', 'brand' => 'apple']))
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->has('products.data', 1)
+            ->where('products.data.0.id', $ipad->id)
+        );
+});
+
+it('offers only the brands and storage sizes of the picked kind of device', function () {
+    $apple = Brand::factory()->create(['name' => 'Apple', 'slug' => 'apple']);
+    $samsung = Brand::factory()->create(['name' => 'Samsung', 'slug' => 'samsung']);
+
+    Product::factory()->for($apple)->create(['variant' => '256 GB · Black']);
+    Product::factory()->tablet()->for($samsung)->create(['variant' => '8 GB / 128 GB · Graphite']);
+    Product::factory()->watch()->for($samsung)->create(['variant' => '44 mm · Graphite']);
+
+    $this->get(route('products.index', ['category' => 'tablet']))
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->has('brands', 1)
+            ->where('brands.0.slug', 'samsung')
+            ->where('storageOptions', ['8 GB / 128 GB'])
+        );
+
+    // A watch size in millimetres is not a storage size.
+    $this->get(route('products.index', ['category' => 'watch']))
+        ->assertInertia(fn (AssertableInertia $page) => $page->where('storageOptions', []));
+});
+
 it('searches the catalog by model name, whatever the letter case', function () {
     Product::factory()->create(['name' => 'iPhone 13 Pro']);
     Product::factory()->create(['name' => 'Galaxy S22 Ultra']);
@@ -153,6 +213,20 @@ it('shows a unit detail page by slug with related units', function () {
             ->has('relatedProducts', 1)
             ->where('relatedProducts.0.id', $sibling->id)
             ->has('store.whatsapp')
+        );
+});
+
+it('only suggests related units of the same kind of device', function () {
+    $samsung = Brand::factory()->create(['name' => 'Samsung', 'slug' => 'samsung']);
+    $phone = Product::factory()->for($samsung)->create();
+    $otherPhone = Product::factory()->for($samsung)->create();
+    Product::factory()->watch()->for($samsung)->create();
+
+    $this->get(route('products.show', $phone))
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->has('relatedProducts', 1)
+            ->where('relatedProducts.0.id', $otherPhone->id)
+            ->where('product.category', 'PHONE')
         );
 });
 

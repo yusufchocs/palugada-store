@@ -12,11 +12,22 @@ use Illuminate\Support\Str;
 
 #[Signature('admin:password {email? : Email of the owner account}')]
 #[Description('Set a new password for the store owner')]
+/**
+ * PERINTAH: php artisan admin:password
+ *
+ * Mengatur atau mengganti password akun pemilik toko. Akun pemilik dari seeder
+ * terkunci (password acak) sampai perintah ini dijalankan, jadi password
+ * pemilik tidak pernah tertulis di kode, file SQL, atau GitHub.
+ */
 class SetAdminPassword extends Command
 {
     /**
-     * Ask for the password without showing it, so it never lands in the shell
-     * history or in a file.
+     * Alur:
+     *  1. Cari akun pemilik berdasarkan email (argumen, atau email bawaan di config).
+     *  2. Minta password dua kali tanpa ditampilkan di layar, supaya tidak
+     *     tersimpan di riwayat terminal.
+     *  3. Periksa: minimal 12 karakter, kedua ketikan sama, dan bukan password bawaan.
+     *  4. Simpan (otomatis di-hash oleh model User), lalu ganti token "ingat saya".
      */
     public function handle(): int
     {
@@ -49,7 +60,7 @@ class SetAdminPassword extends Command
             return self::FAILURE;
         }
 
-        // Replacing the remember token signs out "remember me" sessions.
+        // Mengganti token "ingat saya" membuat login "ingat saya" yang lama tidak berlaku.
         $owner->forceFill([
             'password' => $password,
             'remember_token' => Str::random(60),

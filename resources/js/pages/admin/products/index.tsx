@@ -14,6 +14,7 @@ import { fieldClass } from '@/components/form-field';
 import Pagination from '@/components/pagination';
 import imageIcon from '@/images/design/image.svg';
 import AdminLayout from '@/layouts/admin-layout';
+import { categoryLabel } from '@/lib/category';
 import type { Paginated, Product, SelectOption } from '@/types';
 import { Form, Head, Link, router } from '@inertiajs/react';
 import { useState } from 'react';
@@ -113,7 +114,7 @@ export default function ProductIndex({
                                 {[
                                     'Unit',
                                     'Harga',
-                                    'IMEI',
+                                    'IMEI / No. Seri',
                                     'Status',
                                     'Unggulan',
                                     'Aksi',
@@ -154,7 +155,12 @@ export default function ProductIndex({
                                                     {product.name}
                                                 </p>
                                                 <p className="text-xs text-muted">
-                                                    {product.brand?.name} ·{' '}
+                                                    {
+                                                        categoryLabel[
+                                                            product.category
+                                                        ]
+                                                    }{' '}
+                                                    · {product.brand?.name} ·{' '}
                                                     {product.variant}
                                                 </p>
                                             </div>

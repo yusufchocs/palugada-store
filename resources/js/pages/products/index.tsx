@@ -6,11 +6,12 @@ import Icon from '@/components/icon';
 import Pagination from '@/components/pagination';
 import ProductCard from '@/components/product-card';
 import StorefrontLayout from '@/layouts/storefront-layout';
-import type { CatalogBrand, Paginated, Product } from '@/types';
+import type { CatalogBrand, Paginated, Product, SelectOption } from '@/types';
 import { Head, Link, router } from '@inertiajs/react';
 import { useEffect, useRef, useState } from 'react';
 
 type CatalogFilters = {
+    category: string | null;
     brand: string | null;
     storage: string | null;
     search: string | null;
@@ -20,13 +21,74 @@ type CatalogFilters = {
 /** How long to wait after the last keystroke before searching. */
 const SEARCH_DELAY = 350;
 
+type Chip = { label: string; value: string };
+
+/** One row of pill filters; the picked pill glides to its new place. */
+function FilterChips({
+    label,
+    chips,
+    picked,
+    transitionName,
+    onPick,
+}: {
+    label: string;
+    chips: Chip[];
+    picked: string;
+    transitionName: string;
+    onPick: (value: string) => void;
+}) {
+    return (
+        <div
+            role="group"
+            aria-label={label}
+            className="-mx-4 mt-3 flex [scrollbar-width:none] gap-2 overflow-x-auto px-4 pb-1"
+        >
+            {chips.map((chip) => {
+                const active = picked === chip.value;
+
+                return (
+                    <button
+                        key={chip.value}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => onPick(chip.value)}
+                        className="relative isolate h-9 shrink-0 rounded-full px-4 text-sm font-semibold transition-transform active:scale-95"
+                    >
+                        <span className="absolute inset-0 -z-10 rounded-full border border-border-input bg-white" />
+                        {active && (
+                            <span
+                                style={{ viewTransitionName: transitionName }}
+                                className="absolute inset-0 -z-10 rounded-full bg-primary"
+                            />
+                        )}
+                        <span
+                            style={
+                                active
+                                    ? {
+                                          viewTransitionName: `${transitionName}-label`,
+                                      }
+                                    : undefined
+                            }
+                            className={active ? 'text-white' : 'text-ink'}
+                        >
+                            {chip.label}
+                        </span>
+                    </button>
+                );
+            })}
+        </div>
+    );
+}
+
 export default function CatalogIndex({
     products,
+    categories,
     brands,
     storageOptions,
     filters,
 }: {
     products: Paginated<Product>;
+    categories: SelectOption[];
     brands: CatalogBrand[];
     storageOptions: string[];
     filters: CatalogFilters;
@@ -41,6 +103,7 @@ export default function CatalogIndex({
         window.clearTimeout(typing.current);
 
         const query = {
+            category: filters.category ?? '',
             brand: filters.brand ?? '',
             storage: filters.storage ?? '',
             search,
@@ -81,8 +144,14 @@ export default function CatalogIndex({
         ...brands.map((brand) => ({ label: brand.name, value: brand.slug })),
     ];
 
+    const categoryChips = [{ label: 'Semua', value: '' }, ...categories];
+
     const filtered = Boolean(
-        filters.brand || filters.storage || filters.search || filters.ready,
+        filters.category ||
+        filters.brand ||
+        filters.storage ||
+        filters.search ||
+        filters.ready,
     );
 
     return (
@@ -171,53 +240,25 @@ export default function CatalogIndex({
                         </button>
                     </div>
 
-                    <div
-                        role="group"
-                        aria-label="Brand"
-                        className="-mx-4 mt-3 flex [scrollbar-width:none] gap-2 overflow-x-auto px-4 pb-1"
-                    >
-                        {brandChips.map((chip) => {
-                            const active = (filters.brand ?? '') === chip.value;
+                    <FilterChips
+                        label="Jenis perangkat"
+                        chips={categoryChips}
+                        picked={filters.category ?? ''}
+                        transitionName="category-chip"
+                        // Storage sizes differ per kind of device, so the
+                        // picked size starts over.
+                        onPick={(category) =>
+                            applyFilters({ category, storage: '' })
+                        }
+                    />
 
-                            return (
-                                <button
-                                    key={chip.value}
-                                    type="button"
-                                    aria-pressed={active}
-                                    onClick={() =>
-                                        applyFilters({ brand: chip.value })
-                                    }
-                                    className="relative isolate h-9 shrink-0 rounded-full px-4 text-sm font-semibold transition-transform active:scale-95"
-                                >
-                                    <span className="absolute inset-0 -z-10 rounded-full border border-border-input bg-white" />
-                                    {active && (
-                                        <span
-                                            style={{
-                                                viewTransitionName:
-                                                    'brand-chip',
-                                            }}
-                                            className="absolute inset-0 -z-10 rounded-full bg-primary"
-                                        />
-                                    )}
-                                    <span
-                                        style={
-                                            active
-                                                ? {
-                                                      viewTransitionName:
-                                                          'brand-chip-label',
-                                                  }
-                                                : undefined
-                                        }
-                                        className={
-                                            active ? 'text-white' : 'text-ink'
-                                        }
-                                    >
-                                        {chip.label}
-                                    </span>
-                                </button>
-                            );
-                        })}
-                    </div>
+                    <FilterChips
+                        label="Brand"
+                        chips={brandChips}
+                        picked={filters.brand ?? ''}
+                        transitionName="brand-chip"
+                        onPick={(brand) => applyFilters({ brand })}
+                    />
                 </div>
 
                 {filtered && (

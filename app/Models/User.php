@@ -14,8 +14,16 @@ use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Carbon;
 
 /**
- * Anyone with an account: a buyer, a cashier or the store owner. The role and
- * the active flag are deliberately not fillable, so no form can grant them.
+ * MODEL USER: SEMUA AKUN (tabel `users`)
+ *
+ * Satu tabel untuk tiga peran, dibedakan oleh kolom `role`:
+ *  - BUYER   : pembeli, mendaftar sendiri
+ *  - CASHIER : kasir, dibuat oleh pemilik
+ *  - OWNER   : pemilik toko, dibuat oleh seeder
+ *
+ * KEAMANAN: kolom `role` dan `is_active` sengaja TIDAK ada di daftar Fillable.
+ * Jadi tidak ada formulir yang bisa mengubah peran, misalnya dengan
+ * mengirim role=OWNER. Kedua kolom itu hanya bisa diisi langsung di kode.
  *
  * @property int $id
  * @property string|null $username
@@ -30,6 +38,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $updated_at
  */
 #[Fillable(['username', 'name', 'email', 'phone', 'password'])]
+// Tidak pernah ikut dikirim saat model diubah menjadi JSON.
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
 {
@@ -37,7 +46,7 @@ class User extends Authenticatable
     use HasFactory, Notifiable;
 
     /**
-     * Default attribute values mirroring the database defaults.
+     * Nilai bawaan akun baru: pembeli yang aktif.
      *
      * @var array<string, mixed>
      */
@@ -47,7 +56,11 @@ class User extends Authenticatable
     ];
 
     /**
-     * Get the attributes that should be cast.
+     * Konversi otomatis:
+     *  - password : otomatis di-hash (bcrypt) setiap kali diisi, jadi password
+     *               asli tidak pernah tersimpan di database.
+     *  - role     : teks "OWNER" ↔ enum UserRole::Owner.
+     *  - is_active: 0/1 ↔ false/true.
      *
      * @return array<string, string>
      */
@@ -60,13 +73,17 @@ class User extends Authenticatable
         ];
     }
 
+    /**
+     * Apakah akun ini punya salah satu peran yang disebut?
+     * Contoh: $user->hasRole(UserRole::Cashier, UserRole::Owner)
+     */
     public function hasRole(UserRole ...$roles): bool
     {
         return in_array($this->role, $roles, true);
     }
 
     /**
-     * Whether this account works for the store.
+     * Apakah akun ini staf toko (kasir atau pemilik)?
      */
     public function isStaff(): bool
     {
@@ -74,7 +91,7 @@ class User extends Authenticatable
     }
 
     /**
-     * Units a buyer has put aside to order.
+     * Isi keranjang pembeli. Banyak-ke-banyak lewat tabel penghubung `cart_items`.
      *
      * @return BelongsToMany<Product, $this>
      */
@@ -84,6 +101,8 @@ class User extends Authenticatable
     }
 
     /**
+     * Pesanan milik pembeli ini.
+     *
      * @return HasMany<Order, $this>
      */
     public function orders(): HasMany
@@ -92,7 +111,7 @@ class User extends Authenticatable
     }
 
     /**
-     * Units this account entered into the catalog.
+     * Unit yang dimasukkan akun ini ke katalog.
      *
      * @return HasMany<Product, $this>
      */

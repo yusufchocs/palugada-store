@@ -9,11 +9,17 @@ use App\Models\Product;
 use Inertia\Inertia;
 use Inertia\Response;
 
+/**
+ * DASHBOARD PEMILIK
+ *
+ * URL: GET /admin/dashboard
+ *
+ * Menampilkan jumlah unit per status (Ready, Booking, Terjual) dan daftar unit
+ * yang sedang dibooking. Kalau unit dibooking oleh pesanan web, kode
+ * pesanannya ikut ditampilkan, karena unit itu diurus lewat Meja Kasir.
+ */
 class DashboardController extends Controller
 {
-    /**
-     * Show stock counts and the units currently booked for a buyer.
-     */
     public function __invoke(): Response
     {
         return Inertia::render('admin/dashboard', [
@@ -27,7 +33,6 @@ class DashboardController extends Controller
                 ->with('brand:id,name')
                 ->oldest('updated_at')
                 ->get()
-                // A unit a web order holds is handled at the cashier desk.
                 ->map(fn (Product $product): array => [
                     ...$product->makeVisible('imei')->toArray(),
                     'order_code' => Order::holding($product)?->code,

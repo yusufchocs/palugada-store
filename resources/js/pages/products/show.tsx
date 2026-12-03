@@ -38,7 +38,10 @@ export default function ProductShow({
     const enquiryUrl = whatsappUrl(store.whatsapp, unitEnquiry(product, link));
 
     const inspection: Array<[string, string]> = [
-        ['IMEI', product.masked_imei],
+        [
+            product.category === 'PHONE' ? 'IMEI' : 'IMEI / No. Seri',
+            product.masked_imei,
+        ],
         ['Battery Health', `${product.battery_health ?? '-'}%`],
         ['Status iCloud / Akun', product.icloud_status],
         ['Region', product.region],

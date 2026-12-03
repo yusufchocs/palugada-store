@@ -9,24 +9,30 @@ use Carbon\CarbonImmutable;
 use Inertia\Inertia;
 use Inertia\Response;
 
+/**
+ * LAPORAN PENJUALAN (khusus pemilik)
+ *
+ * URL: GET /admin/reports?from=2026-12-01&to=2026-12-31
+ *
+ * Tanggal diperiksa oleh SalesReportRequest (kalau kosong: awal bulan ini
+ * sampai hari ini). Perhitungannya ada di App\Support\SalesReport.
+ */
 class SalesReportController extends Controller
 {
-    /**
-     * The owner's sales report for a chosen period.
-     */
     public function __invoke(SalesReportRequest $request): Response
     {
         $from = (string) $request->validated('from');
         $to = (string) $request->validated('to');
         $today = CarbonImmutable::now(SalesReport::timezone());
+        $lastMonth = $today->subMonthNoOverflow();
 
         return Inertia::render('admin/reports/index', [
             'filters' => ['from' => $from, 'to' => $to],
-            // Shortcuts, worked out by the store's calendar.
+            // Tombol pintas periode, dihitung menurut kalender toko (WITA).
             'periods' => [
                 $this->period('Hari ini', $today, $today),
                 $this->period('Bulan ini', $today->startOfMonth(), $today),
-                $this->period('Bulan lalu', $today->subMonthNoOverflow()->startOfMonth(), $today->subMonthNoOverflow()->endOfMonth()),
+                $this->period('Bulan lalu', $lastMonth->startOfMonth(), $lastMonth->endOfMonth()),
             ],
             'report' => SalesReport::between($from, $to),
         ]);

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\ProductCategory;
 use App\Enums\UnitStatus;
 use Database\Factories\ProductFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -18,16 +19,28 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 /**
- * A single physical second-hand unit. One row is always exactly one unit of
- * stock, identified by its IMEI.
+ * MODEL PRODUCT: SATU UNIT PERANGKAT BEKAS (tabel `products`)
+ *
+ * Perangkatnya bisa HP, smartwatch, atau tablet/iPad (kolom category).
+ * Satu baris = satu unit fisik, dikenali dari IMEI atau nomor serinya. Dua
+ * unit dengan model yang sama tetap disimpan sebagai dua baris.
+ *
+ * Isi file ini, berurutan:
+ *  1. Daftar kolom, nilai bawaan, dan konversi tipe (casts)
+ *  2. Relasi ke tabel lain
+ *  3. Aturan bisnis (isBuyable)
+ *  4. Filter query (scope) untuk katalog
+ *  5. Kolom hitungan (accessor): URL foto, IMEI disamarkan, label QC
+ *  6. Fungsi bantu: slug, lokasi foto, batas ukuran foto
  *
  * @property int $id
  * @property int $brand_id
+ * @property ProductCategory $category
  * @property string $name
  * @property string $slug
  * @property string $variant
- * @property int|null $price Selling price in whole rupiah.
- * @property string $imei
+ * @property int|null $price Harga jual dalam rupiah bulat.
+ * @property string $imei IMEI, atau nomor seri untuk smartwatch/tablet tanpa IMEI.
  * @property int|null $battery_health
  * @property string $icloud_status
  * @property string $region
@@ -51,6 +64,7 @@ use Illuminate\Support\Str;
  */
 #[Fillable([
     'brand_id',
+    'category',
     'name',
     'slug',
     'variant',
@@ -75,16 +89,21 @@ use Illuminate\Support\Str;
     'gallery_images',
     'created_by_admin',
 ])]
+// IMEI lengkap tidak pernah dikirim ke browser pembeli. Yang tampil hanya masked_imei.
 #[Hidden(['imei'])]
 class Product extends Model
 {
     /** @use HasFactory<ProductFactory> */
     use HasFactory;
 
+    // ---------------------------------------------------------------------
+    // 1. KOLOM, NILAI BAWAAN, DAN CASTS
+    // ---------------------------------------------------------------------
+
     /**
-     * Components the store checks on every unit, keyed by the value stored in
-     * qc_checklist. True Tone and Face ID have columns of their own because
-     * they can also be absent from a model altogether.
+     * Komponen yang dicek toko pada setiap unit (checklist QC).
+     * Kunci kiri disimpan di kolom qc_checklist, kanan adalah labelnya.
+     * True Tone dan Face ID punya kolom sendiri karena bisa saja tidak ada di model tertentu.
      *
      * @var array<string, string>
      */
@@ -96,25 +115,26 @@ class Product extends Model
     ];
 
     /**
-     * States a True Tone or Face ID check can end in.
+     * Pilihan hasil cek True Tone dan Face ID.
      *
      * @var list<string>
      */
     public const SENSOR_STATES = ['Berfungsi', 'Tidak Berfungsi', 'Tidak Ada'];
 
     /**
-     * Accessors appended to the model's array and JSON form.
+     * Kolom hitungan (bagian 5) yang ikut dikirim ke halaman React.
      *
      * @var list<string>
      */
     protected $appends = ['image_urls', 'images', 'masked_imei', 'qc_checklist_labels'];
 
     /**
-     * Default attribute values mirroring the database defaults.
+     * Nilai bawaan unit baru, sama dengan nilai bawaan di database.
      *
      * @var array<string, mixed>
      */
     protected $attributes = [
+        'category' => 'PHONE',
         'qc_passed' => true,
         'warranty_days' => 30,
         'is_featured' => false,
@@ -130,13 +150,16 @@ class Product extends Model
     ];
 
     /**
-     * Get the attributes that should be cast.
+     * Konversi otomatis isi kolom database ke tipe PHP.
+     * Contoh: teks "AVAILABLE" → UnitStatus::Available, 0/1 → false/true,
+     * teks JSON → array.
      *
      * @return array<string, string>
      */
     protected function casts(): array
     {
         return [
+            'category' => ProductCategory::class,
             'status' => UnitStatus::class,
             'price' => 'integer',
             'battery_health' => 'integer',
@@ -149,7 +172,13 @@ class Product extends Model
         ];
     }
 
+    // ---------------------------------------------------------------------
+    // 2. RELASI
+    // ---------------------------------------------------------------------
+
     /**
+     * Merek unit ini (products.brand_id → brands.id).
+     *
      * @return BelongsTo<Brand, $this>
      */
     public function brand(): BelongsTo
@@ -158,7 +187,7 @@ class Product extends Model
     }
 
     /**
-     * The account that entered this unit into the catalog.
+     * Akun yang memasukkan unit ini (products.created_by_admin → users.id).
      *
      * @return BelongsTo<User, $this>
      */
@@ -167,16 +196,26 @@ class Product extends Model
         return $this->belongsTo(User::class, 'created_by_admin');
     }
 
+    // ---------------------------------------------------------------------
+    // 3. ATURAN BISNIS
+    // ---------------------------------------------------------------------
+
     /**
-     * Whether a buyer can order this unit now.
+     * Apakah unit ini bisa dibeli sekarang?
+     * Syarat: status Ready (AVAILABLE), tidak disembunyikan, dan sudah punya harga.
      */
     public function isBuyable(): bool
     {
         return $this->status === UnitStatus::Available && ! $this->is_hidden && $this->price !== null;
     }
 
+    // ---------------------------------------------------------------------
+    // 4. FILTER QUERY (SCOPE)
+    // Dipanggil seperti method biasa: Product::query()->listed()->featured()->get()
+    // ---------------------------------------------------------------------
+
     /**
-     * Units that may still be bought.
+     * Hanya unit berstatus Ready (AVAILABLE).
      *
      * @param  Builder<$this>  $query
      * @return Builder<$this>
@@ -188,8 +227,8 @@ class Product extends Model
     }
 
     /**
-     * Units shown on the storefront. A booked unit stays visible as "not
-     * ready"; a sold or hidden one disappears.
+     * Hanya unit yang tampil di katalog: belum terjual dan tidak disembunyikan.
+     * Unit Booking tetap tampil dengan label "Tidak Ready".
      *
      * @param  Builder<$this>  $query
      * @return Builder<$this>
@@ -201,7 +240,7 @@ class Product extends Model
     }
 
     /**
-     * Units flagged by an admin for the home page featured section.
+     * Hanya unit unggulan untuk beranda.
      *
      * @param  Builder<$this>  $query
      * @return Builder<$this>
@@ -213,18 +252,67 @@ class Product extends Model
     }
 
     /**
-     * The directory path for this product's images.
-     * Each device gets its own folder: products/{id}/
+     * Filter jenis perangkat: HP, smartwatch, atau tablet.
+     *
+     * @param  Builder<$this>  $query
+     * @return Builder<$this>
      */
-    public function imagesDirectory(): string
+    #[Scope]
+    protected function ofCategory(Builder $query, ProductCategory $category): Builder
     {
-        $basePath = (string) config('palugada.products.images_base_path');
-
-        return trim($basePath, '/').'/'.$this->id;
+        return $query->where('category', $category);
     }
 
     /**
-     * Public URL for the main image.
+     * Filter merek berdasarkan slug, misalnya "samsung".
+     * "android" bukan merek: artinya semua merek selain Apple.
+     *
+     * @param  Builder<$this>  $query
+     * @return Builder<$this>
+     */
+    #[Scope]
+    protected function ofBrand(Builder $query, string $brandSlug): Builder
+    {
+        return $query->whereHas('brand', fn (Builder $brand) => $brandSlug === 'android'
+            ? $brand->where('slug', '!=', 'apple')
+            : $brand->where('slug', $brandSlug));
+    }
+
+    /**
+     * Filter ukuran penyimpanan, misalnya "128 GB".
+     * Dicocokkan utuh, supaya "8 GB" tidak ikut menemukan "128 GB".
+     *
+     * @param  Builder<$this>  $query
+     * @return Builder<$this>
+     */
+    #[Scope]
+    protected function withStorage(Builder $query, string $storage): Builder
+    {
+        return $query->where(fn (Builder $variant) => $variant
+            ->where('variant', $storage)
+            ->orWhere('variant', 'like', "{$storage} · %"));
+    }
+
+    /**
+     * Cari berdasarkan nama model, tanpa membedakan huruf besar dan kecil.
+     *
+     * @param  Builder<$this>  $query
+     * @return Builder<$this>
+     */
+    #[Scope]
+    protected function nameContains(Builder $query, string $search): Builder
+    {
+        return $query->whereLike('name', "%{$search}%", caseSensitive: false);
+    }
+
+    // ---------------------------------------------------------------------
+    // 5. KOLOM HITUNGAN (ACCESSOR)
+    // Tidak disimpan di database, dihitung saat dibaca.
+    // Nama method camelCase dibaca sebagai snake_case: maskedImei() → $product->masked_imei
+    // ---------------------------------------------------------------------
+
+    /**
+     * URL foto utama, atau null kalau belum ada foto.
      *
      * @return Attribute<string|null, never>
      */
@@ -240,7 +328,10 @@ class Product extends Model
     }
 
     /**
-     * Every photo as one ordered list; the first one is the main photo.
+     * Semua foto sebagai satu daftar. Foto pertama adalah foto utama.
+     *
+     * Bisa dibaca DAN diisi. Saat diisi ($product->images = [...]), elemen
+     * pertama disimpan ke kolom main_image dan sisanya ke gallery_images.
      *
      * @return Attribute<array<int, string>, array<int, string>>
      */
@@ -248,28 +339,27 @@ class Product extends Model
     {
         return Attribute::make(
             get: function (): array {
-                $imgs = [];
+                $images = [];
+
                 if ($this->main_image) {
-                    $imgs[] = $this->main_image;
+                    $images[] = $this->main_image;
                 }
 
-                return array_merge($imgs, $this->gallery_images ?? []);
+                return array_merge($images, $this->gallery_images ?? []);
             },
             set: function (?array $value): array {
                 $value = $value ?? [];
-                $main = $value[0] ?? null;
-                $gallery = array_values(array_slice($value, 1));
 
                 return [
-                    'main_image' => $main,
-                    'gallery_images' => json_encode($gallery),
+                    'main_image' => $value[0] ?? null,
+                    'gallery_images' => json_encode(array_values(array_slice($value, 1))),
                 ];
             },
         );
     }
 
     /**
-     * Combined public URLs for all photos (main image + gallery).
+     * URL semua foto (utama + galeri), untuk ditampilkan di browser.
      *
      * @return Attribute<list<string>, never>
      */
@@ -277,6 +367,7 @@ class Product extends Model
     {
         return Attribute::get(function (): array {
             $urls = [];
+
             if ($this->main_image_url) {
                 $urls[] = $this->main_image_url;
             }
@@ -286,7 +377,7 @@ class Product extends Model
     }
 
     /**
-     * Public URLs for each gallery photo.
+     * URL setiap foto galeri.
      *
      * @return Attribute<array<int, string>, never>
      */
@@ -299,7 +390,7 @@ class Product extends Model
     }
 
     /**
-     * IMEI with everything but the last four digits masked.
+     * IMEI yang disamarkan kecuali 4 angka terakhir, misalnya "***********1234".
      *
      * @return Attribute<string, never>
      */
@@ -313,7 +404,7 @@ class Product extends Model
     }
 
     /**
-     * Labels of the checklist components this unit passed, in checklist order.
+     * Label komponen QC yang lolos, misalnya ["Layar & Touchscreen", ...].
      *
      * @return Attribute<list<string>, never>
      */
@@ -323,6 +414,9 @@ class Product extends Model
     }
 
     /**
+     * Ambil label dari QC_CHECKLIST untuk setiap kode yang tersimpan di qc_checklist,
+     * sesuai urutan checklist.
+     *
      * @return list<string>
      */
     private function passedChecklistLabels(): array
@@ -333,9 +427,23 @@ class Product extends Model
         ));
     }
 
+    // ---------------------------------------------------------------------
+    // 6. FUNGSI BANTU
+    // ---------------------------------------------------------------------
+
     /**
-     * Largest photo the store accepts, in kilobytes: 5 MB, or less when the
-     * server's PHP upload limit is lower.
+     * Folder foto milik unit ini, misalnya "products/12".
+     */
+    public function imagesDirectory(): string
+    {
+        $basePath = (string) config('palugada.products.images_base_path');
+
+        return trim($basePath, '/').'/'.$this->id;
+    }
+
+    /**
+     * Ukuran foto terbesar yang diterima, dalam kilobyte: 5 MB, atau lebih
+     * kecil kalau batas upload PHP di server lebih rendah.
      */
     public static function maxPhotoKilobytes(): int
     {
@@ -343,7 +451,7 @@ class Product extends Model
     }
 
     /**
-     * The filesystem disk holding unit photos.
+     * Nama "disk" penyimpanan foto unit (lihat config/filesystems.php).
      */
     public static function imagesDisk(): string
     {
@@ -351,14 +459,18 @@ class Product extends Model
     }
 
     /**
-     * Build the catalog slug for a unit.
+     * Buat slug URL unit dari nama, varian, dan 4 angka terakhir IMEI.
+     * Contoh: "iphone-13-128-gb-black-1234".
+     *
+     * Kalau slug itu sudah dipakai unit lain, ditambah angka: "-2", "-3", dan seterusnya.
+     *
+     * @param  int|null  $ignoreId  Id unit yang sedang diubah, supaya slug-nya sendiri tidak dianggap bentrok.
      */
     public static function slugFor(string $name, string $variant, string $imei, ?int $ignoreId = null): string
     {
         $base = Str::slug(implode(' ', [$name, $variant, Str::substr($imei, -4)]));
         $slug = $base;
 
-        // Two alike units can share the last four IMEI digits.
         for ($copy = 2; self::query()->where('slug', $slug)->whereKeyNot($ignoreId ?? 0)->exists(); $copy++) {
             $slug = "{$base}-{$copy}";
         }
@@ -367,7 +479,7 @@ class Product extends Model
     }
 
     /**
-     * Resolve route bindings by slug, as used by /products/{slug}.
+     * URL detail produk memakai slug, bukan id: /products/{slug}
      */
     public function getRouteKeyName(): string
     {

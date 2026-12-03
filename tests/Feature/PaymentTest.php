@@ -294,19 +294,20 @@ it('sorts the cashier desk by what needs doing', function () {
 
 it('marks example payment details until the store sets its own', function () {
     [$order] = payableOrder();
-    config(['palugada.payment.bank_name' => null, 'palugada.payment.qris_image' => null]);
+    config(['palugada.payment.banks' => [], 'palugada.payment.qris_image' => null]);
 
     $this->actingAs($order->user)->get(route('orders.show', $order))
         ->assertInertia(fn (AssertableInertia $page) => $page
             ->where('payment.bank_is_example', true)
             ->where('payment.qris_is_example', true)
-            ->where('payment.account_number', '0000000000')
+            ->has('payment.banks', 1)
+            ->where('payment.banks.0.account_number', '0000000000')
         );
 
     config([
-        'palugada.payment.bank_name' => 'Bank Toko',
-        'palugada.payment.account_number' => '1234567890',
-        'palugada.payment.account_name' => 'Toko Palugada',
+        'palugada.payment.banks' => [
+            ['name' => 'Bank Toko', 'account_number' => '1234567890', 'account_name' => 'Toko Palugada'],
+        ],
         'palugada.payment.qris_image' => 'images/qris.png',
     ]);
 
@@ -314,6 +315,24 @@ it('marks example payment details until the store sets its own', function () {
         ->assertInertia(fn (AssertableInertia $page) => $page
             ->where('payment.bank_is_example', false)
             ->where('payment.qris_is_example', false)
-            ->where('payment.account_number', '1234567890')
+            ->has('payment.banks', 1)
+            ->where('payment.banks.0.account_number', '1234567890')
+        );
+});
+
+it('lists every bank account the store has filled in completely', function () {
+    [$order] = payableOrder();
+    config(['palugada.payment.banks' => [
+        ['name' => 'BCA', 'account_number' => '1111111111', 'account_name' => 'Toko Palugada'],
+        ['name' => 'BRI', 'account_number' => '', 'account_name' => 'Toko Palugada'],
+        ['name' => 'Mandiri', 'account_number' => '3333333333', 'account_name' => 'Toko Palugada'],
+    ]]);
+
+    $this->actingAs($order->user)->get(route('orders.show', $order))
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('payment.bank_is_example', false)
+            ->has('payment.banks', 2)
+            ->where('payment.banks.0.name', 'BCA')
+            ->where('payment.banks.1.name', 'Mandiri')
         );
 });

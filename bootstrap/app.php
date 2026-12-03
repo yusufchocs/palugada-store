@@ -13,7 +13,19 @@ use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 use Symfony\Component\HttpFoundation\Response;
 
+/*
+|--------------------------------------------------------------------------
+| PENGATURAN UTAMA APLIKASI
+|--------------------------------------------------------------------------
+|
+| 1. withRouting    : file-file daftar alamat (routes)
+| 2. withMiddleware : penjaga yang berjalan di setiap halaman
+| 3. withExceptions : tampilan halaman error (403, 404, 419, 500, 503)
+|
+*/
+
 return Application::configure(basePath: dirname(__DIR__))
+    // 1. ROUTES: routes/web.php, ditambah routes/admin.php dengan awalan /admin.
     ->withRouting(
         web: __DIR__.'/../routes/web.php',
         commands: __DIR__.'/../routes/console.php',
@@ -25,7 +37,9 @@ return Application::configure(basePath: dirname(__DIR__))
                 ->group(base_path('routes/admin.php'));
         },
     )
+    // 2. MIDDLEWARE
     ->withMiddleware(function (Middleware $middleware): void {
+        // Dijalankan berurutan di SETIAP halaman web.
         $middleware->web(append: [
             HandleInertiaRequests::class,
             SignOutInactiveAccounts::class,
@@ -33,25 +47,31 @@ return Application::configure(basePath: dirname(__DIR__))
             AddLinkHeadersForPreloadedAssets::class,
         ]);
 
-        // A tunnel running on this machine terminates HTTPS and forwards to the
-        // app. Only a proxy on this machine is believed.
+        // Tunnel HTTPS yang berjalan di laptop ini meneruskan permintaan ke web.
+        // Hanya proxy dari laptop ini sendiri yang dipercaya.
         $middleware->trustProxies(at: ['127.0.0.1', '::1']);
 
+        // Belum login tapi membuka halaman yang wajib login → ke halaman login.
         $middleware->redirectGuestsTo(fn (): string => route('login'));
 
+        // Sudah login tapi membuka halaman khusus tamu (misalnya /login) → ke halaman perannya.
         $middleware->redirectUsersTo(
             fn (Request $request): string => route($request->user()?->role->homeRoute() ?? 'home'),
         );
 
+        // Nama pendek "role" untuk dipakai di routes: ->middleware('role:OWNER').
         $middleware->alias(['role' => EnsureUserHasRole::class]);
     })
+    // 3. HALAMAN ERROR
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );
 
-        // Server errors keep Laravel's own page while debugging, so the stack
-        // trace stays readable.
+        // Error 403, 404, 419 (dan 500, 503 di mode produksi) ditampilkan dengan
+        // halaman error buatan sendiri (resources/js/pages/error.tsx). Saat
+        // APP_DEBUG=true, error 500 tetap memakai halaman Laravel supaya
+        // detail errornya bisa dibaca.
         $exceptions->respond(function (Response $response, Throwable $exception, Request $request): Response {
             $status = $response->getStatusCode();
             $handled = in_array($status, config('app.debug') ? [403, 404, 419] : [403, 404, 419, 500, 503], true);

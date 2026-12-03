@@ -4,7 +4,37 @@ import { useState } from 'react';
 
 const SEPARATOR = ' · ';
 
-type Identity = { brand_id: string; name: string; variant: string };
+type Identity = {
+    category: string;
+    brand_id: string;
+    name: string;
+    variant: string;
+};
+
+/** What the typed-in fields ask for, by kind of device. */
+const freeTextHints: Record<
+    string,
+    { model: string; sizeLabel: string; size: string; color: string }
+> = {
+    PHONE: {
+        model: 'Galaxy S23 Ultra',
+        sizeLabel: 'Storage',
+        size: '8 GB / 256 GB',
+        color: 'Phantom Black',
+    },
+    WATCH: {
+        model: 'Apple Watch Series 9 GPS',
+        sizeLabel: 'Ukuran',
+        size: '45 mm',
+        color: 'Midnight',
+    },
+    TABLET: {
+        model: 'iPad Air (M2) Wi-Fi',
+        sizeLabel: 'Storage',
+        size: '128 GB',
+        color: 'Space Gray',
+    },
+};
 
 function splitVariant(variant: string): [string, string] {
     const at = variant.indexOf(SEPARATOR);
@@ -29,13 +59,15 @@ function seriesOf(series: AppleSeries[], modelName: string): string {
 }
 
 /**
- * Brand, model, storage and color. An Apple unit is picked from the official
- * iPhone list (series, then model, then the storage sizes and colors that
- * model was sold in); other brands are typed in.
+ * Kind of device, brand, model, storage and color. An iPhone is picked from
+ * the official list (series, then model, then the storage sizes and colors
+ * that model was sold in); every other unit, Apple Watch and iPad included,
+ * is typed in.
  */
 export default function UnitIdentityFields({
     value,
     errors,
+    categories,
     brands,
     appleBrandIds,
     appleSeries,
@@ -43,12 +75,16 @@ export default function UnitIdentityFields({
 }: {
     value: Identity;
     errors: Partial<Record<keyof Identity, string>>;
+    categories: SelectOption[];
     brands: SelectOption[];
     appleBrandIds: number[];
     appleSeries: AppleSeries[];
     onChange: (changes: Partial<Identity>) => void;
 }) {
-    const isApple = appleBrandIds.includes(Number(value.brand_id));
+    const picksFromIphoneList = (category: string, brandId: string) =>
+        category === 'PHONE' && appleBrandIds.includes(Number(brandId));
+    const isApple = picksFromIphoneList(value.category, value.brand_id);
+    const hints = freeTextHints[value.category] ?? freeTextHints.PHONE;
     // Kept apart from the joined variant so either part can be filled first.
     const [[storage, color], setParts] = useState(() =>
         splitVariant(value.variant),
@@ -60,19 +96,21 @@ export default function UnitIdentityFields({
     const series = appleSeries.find((group) => group.name === seriesName);
     const model = series?.models.find((item) => item.name === value.name);
 
-    function changeBrand(brandId: string) {
+    /** Moving between the iPhone list and typed-in fields starts the model over. */
+    function changeIdentity(changes: { category?: string; brand_id?: string }) {
+        const next = { ...value, ...changes };
         const switchesKind =
-            appleBrandIds.includes(Number(brandId)) !== isApple;
+            picksFromIphoneList(next.category, next.brand_id) !== isApple;
 
         if (switchesKind) {
             setSeriesName('');
             setParts(['', '']);
-            onChange({ brand_id: brandId, name: '', variant: '' });
+            onChange({ ...changes, name: '', variant: '' });
 
             return;
         }
 
-        onChange({ brand_id: brandId });
+        onChange(changes);
     }
 
     function changeSeries(name: string) {
@@ -120,11 +158,34 @@ export default function UnitIdentityFields({
 
     return (
         <>
+            <FormField
+                label="Jenis Perangkat"
+                error={errors.category}
+                htmlFor="category"
+            >
+                <select
+                    id="category"
+                    value={value.category}
+                    onChange={(event) =>
+                        changeIdentity({ category: event.target.value })
+                    }
+                    className={fieldClass}
+                >
+                    {categories.map((category) => (
+                        <option key={category.value} value={category.value}>
+                            {category.label}
+                        </option>
+                    ))}
+                </select>
+            </FormField>
+
             <FormField label="Brand" error={errors.brand_id} htmlFor="brand_id">
                 <select
                     id="brand_id"
                     value={value.brand_id}
-                    onChange={(event) => changeBrand(event.target.value)}
+                    onChange={(event) =>
+                        changeIdentity({ brand_id: event.target.value })
+                    }
                     className={fieldClass}
                 >
                     <option value="">Pilih brand</option>
@@ -247,7 +308,7 @@ export default function UnitIdentityFields({
                         <input
                             id="name"
                             type="text"
-                            placeholder="Galaxy S23 Ultra"
+                            placeholder={hints.model}
                             value={value.name}
                             onChange={(event) =>
                                 onChange({ name: event.target.value })
@@ -257,14 +318,14 @@ export default function UnitIdentityFields({
                     </FormField>
 
                     <FormField
-                        label="Storage"
+                        label={hints.sizeLabel}
                         error={errors.variant}
                         htmlFor="storage"
                     >
                         <input
                             id="storage"
                             type="text"
-                            placeholder="8 GB / 256 GB"
+                            placeholder={hints.size}
                             value={storage}
                             onChange={(event) =>
                                 changeStorage(event.target.value)
@@ -277,7 +338,7 @@ export default function UnitIdentityFields({
                         <input
                             id="color"
                             type="text"
-                            placeholder="Phantom Black"
+                            placeholder={hints.color}
                             value={color}
                             onChange={(event) =>
                                 changeColor(event.target.value)

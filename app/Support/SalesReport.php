@@ -10,35 +10,40 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 
 /**
- * Money received through web orders between two dates. A sale counts on the
- * day its payment was accepted, by the store's own clock.
+ * PERHITUNGAN LAPORAN PENJUALAN
+ *
+ * Yang dihitung: pesanan web yang sudah LUNAS (PAID) atau SELESAI (COMPLETED).
+ * Penjualan dicatat pada hari pembayarannya DITERIMA kasir (kolom paid_at),
+ * menurut jam toko (STORE_TIMEZONE, bawaannya WITA).
+ *
+ * Dipakai oleh Admin\SalesReportController.
  */
 class SalesReport
 {
+    /**
+     * Zona waktu toko, misalnya "Asia/Makassar".
+     */
     public static function timezone(): string
     {
         return (string) config('palugada.store.timezone');
     }
 
     /**
-     * @param  string  $from  First day, as Y-m-d in the store's time zone.
-     * @param  string  $to  Last day, included.
+     * Laporan untuk rentang tanggal (keduanya ikut dihitung).
+     *
+     * Hasilnya:
+     *  - totals    : jumlah pesanan, jumlah unit, dan total uang masuk
+     *  - by_method : rincian per cara bayar (QRIS, Transfer)
+     *  - by_day    : rincian per hari, terbaru di atas
+     *  - sales     : daftar setiap penjualan
+     *
+     * @param  string  $from  Hari pertama, format Y-m-d menurut zona waktu toko.
+     * @param  string  $to  Hari terakhir, ikut dihitung.
      * @return array<string, mixed>
      */
     public static function between(string $from, string $to): array
     {
-        $start = CarbonImmutable::createFromFormat('!Y-m-d', $from, self::timezone());
-        $end = CarbonImmutable::createFromFormat('!Y-m-d', $to, self::timezone());
-
-        $orders = Order::query()
-            ->whereIn('status', [OrderStatus::Paid, OrderStatus::Completed])
-            // Times are stored in the application's zone, not the store's.
-            ->where('paid_at', '>=', $start?->setTimezone((string) config('app.timezone')))
-            ->where('paid_at', '<', $end?->addDay()->setTimezone((string) config('app.timezone')))
-            ->with(['items', 'user:id,name', 'confirmer:id,name'])
-            ->latest('paid_at')
-            ->latest('id')
-            ->get();
+        $orders = self::paidOrdersBetween($from, $to);
 
         return [
             'totals' => self::totals($orders),
@@ -46,7 +51,6 @@ class SalesReport
                 'method' => $method->label(),
                 ...self::totals($orders->where('payment_method', $method)),
             ], PaymentMethod::cases()),
-            // Newest day first, like the list of sales.
             'by_day' => $orders
                 ->groupBy(fn (Order $order): string => self::localDay($order))
                 ->map(fn (Collection $day, string $date): array => ['date' => $date, ...self::totals($day)])
@@ -68,6 +72,33 @@ class SalesReport
     }
 
     /**
+     * Ambil pesanan lunas/selesai yang pembayarannya diterima dalam rentang tanggal.
+     *
+     * Tanggal dari formulir memakai jam toko, sedangkan waktu di database
+     * memakai jam aplikasi. Karena itu batasnya dikonversi dulu sebelum dicari.
+     * Batas akhir memakai "sebelum hari berikutnya", supaya seluruh hari terakhir ikut.
+     *
+     * @return Collection<int, Order>
+     */
+    private static function paidOrdersBetween(string $from, string $to): Collection
+    {
+        $appTimezone = (string) config('app.timezone');
+        $start = CarbonImmutable::createFromFormat('!Y-m-d', $from, self::timezone());
+        $end = CarbonImmutable::createFromFormat('!Y-m-d', $to, self::timezone());
+
+        return Order::query()
+            ->whereIn('status', [OrderStatus::Paid, OrderStatus::Completed])
+            ->where('paid_at', '>=', $start?->setTimezone($appTimezone))
+            ->where('paid_at', '<', $end?->addDay()->setTimezone($appTimezone))
+            ->with(['items', 'user:id,name', 'confirmer:id,name'])
+            ->latest('paid_at')
+            ->latest('id')
+            ->get();
+    }
+
+    /**
+     * Jumlah pesanan, jumlah unit, dan total uang dari sekumpulan pesanan.
+     *
      * @param  Collection<int, Order>  $orders
      * @return array{orders: int, units: int, revenue: int}
      */
@@ -80,6 +111,9 @@ class SalesReport
         ];
     }
 
+    /**
+     * Tanggal pembayaran diterima, menurut jam toko (format Y-m-d).
+     */
     private static function localDay(Order $order): string
     {
         return (string) $order->paid_at?->copy()->setTimezone(self::timezone())->format('Y-m-d');

@@ -5,8 +5,11 @@ namespace App\Enums;
 use Illuminate\Support\Str;
 
 /**
- * The three kinds of account. A buyer registers on their own; cashiers are
- * created by the owner.
+ * PERAN AKUN (kolom users.role)
+ *
+ *  BUYER   : pembeli, mendaftar sendiri
+ *  CASHIER : kasir, dibuat oleh pemilik
+ *  OWNER   : pemilik toko
  */
 enum UserRole: string
 {
@@ -15,7 +18,7 @@ enum UserRole: string
     case Owner = 'OWNER';
 
     /**
-     * The page this role lands on after signing in.
+     * Nama route halaman utama tiap peran, tujuan setelah login.
      */
     public function homeRoute(): string
     {
@@ -27,8 +30,18 @@ enum UserRole: string
     }
 
     /**
-     * Whether a page on this site is open to the role. Used to avoid sending
-     * someone, after signing in, to a page that would only refuse them.
+     * Apakah peran ini boleh membuka alamat tertentu?
+     *
+     * Dipakai setelah login, supaya user tidak diarahkan ke halaman yang
+     * nantinya menolak dia (misalnya kasir diarahkan ke /keranjang).
+     * Penjagaan yang sebenarnya tetap dilakukan middleware "role" di routes.
+     *
+     * Aturan (diperiksa dari atas ke bawah):
+     *  pesanan/{kode}/bukti                 → semua peran (dicek lagi di controller)
+     *  admin/...                            → hanya pemilik
+     *  kasir/...                            → kasir dan pemilik
+     *  akun, keranjang, checkout, pesanan   → hanya pembeli
+     *  selain itu                           → semua peran
      */
     public function mayOpen(string $path): bool
     {

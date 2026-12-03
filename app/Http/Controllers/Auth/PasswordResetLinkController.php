@@ -9,10 +9,19 @@ use Illuminate\Support\Facades\Password;
 use Inertia\Inertia;
 use Inertia\Response;
 
+/**
+ * LUPA PASSWORD, LANGKAH 1: MINTA TAUTAN RESET
+ *
+ * URL:
+ *  GET  /forgot-password → create : halaman isi email
+ *  POST /forgot-password → store  : kirim email berisi tautan reset
+ *
+ * Langkah 2 (mengisi password baru) ada di NewPasswordController.
+ */
 class PasswordResetLinkController extends Controller
 {
     /**
-     * Show the "forgot password" screen.
+     * Tampilkan halaman lupa password.
      */
     public function create(): Response
     {
@@ -20,8 +29,10 @@ class PasswordResetLinkController extends Controller
     }
 
     /**
-     * Email a reset link. The reply is the same whether or not the address is
-     * registered, so this form cannot be used to probe for accounts.
+     * Kirim tautan reset ke email.
+     *
+     * Jawabannya selalu sama, baik email terdaftar maupun tidak. Dengan begitu
+     * formulir ini tidak bisa dipakai untuk mengecek email siapa saja yang terdaftar.
      */
     public function store(ForgotPasswordRequest $request): RedirectResponse
     {

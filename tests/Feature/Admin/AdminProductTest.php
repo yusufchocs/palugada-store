@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\ProductCategory;
 use App\Enums\UnitStatus;
 use App\Models\Brand;
 use App\Models\Product;
@@ -19,6 +20,7 @@ function productPayload(array $overrides = []): array
         // A brand other than Apple: Apple units are checked against the
         // official iPhone list, which this generic payload is not.
         'brand_id' => Brand::factory()->create(['name' => 'Samsung'])->id,
+        'category' => ProductCategory::Phone->value,
         'name' => 'iPhone 12',
         'imei' => '356789102345699',
         'variant' => '4GB / 128GB · Purple',
@@ -423,6 +425,88 @@ it('rejects a storage size or color that model was never sold in', function (str
     'color from another model' => '256 GB · Pink',
     'storage never offered' => '64 GB · Blue Titanium',
     'color in Indonesian' => '256 GB · Hitam',
+]);
+
+it('gives the form every kind of device to choose from', function () {
+    $this->actingAs($this->admin)
+        ->get('/admin/products/create')
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('categories', [
+                ['value' => 'PHONE', 'label' => 'HP'],
+                ['value' => 'WATCH', 'label' => 'Smartwatch'],
+                ['value' => 'TABLET', 'label' => 'Tablet / iPad'],
+            ])
+        );
+});
+
+it('stores a smartwatch identified by its serial number', function () {
+    $this->actingAs($this->admin)
+        ->post('/admin/products', productPayload([
+            'category' => ProductCategory::Watch->value,
+            'name' => 'Galaxy Watch 6',
+            'imei' => 'R2AW301XYZ',
+            'variant' => '44 mm · Graphite',
+            'images' => [UploadedFile::fake()->create('front.webp', 120, 'image/webp')],
+        ]))
+        ->assertSessionHasNoErrors();
+
+    expect(Product::sole())
+        ->category->toBe(ProductCategory::Watch)
+        ->imei->toBe('R2AW301XYZ');
+});
+
+it('still asks a phone for a numeric imei', function () {
+    $this->actingAs($this->admin)
+        ->post('/admin/products', productPayload([
+            'imei' => 'R2AW301XYZ',
+            'images' => [UploadedFile::fake()->create('front.webp', 120, 'image/webp')],
+        ]))
+        ->assertSessionHasErrors('imei');
+
+    expect(Product::count())->toBe(0);
+});
+
+it('rejects a serial number with spaces or symbols', function () {
+    $this->actingAs($this->admin)
+        ->post('/admin/products', productPayload([
+            'category' => ProductCategory::Tablet->value,
+            'imei' => 'R2AW 301-XYZ',
+            'images' => [UploadedFile::fake()->create('front.webp', 120, 'image/webp')],
+        ]))
+        ->assertInvalid(['imei' => 'Isi IMEI atau nomor seri: 8-20 huruf dan angka, tanpa spasi.']);
+});
+
+it('stores an iPad without checking it against the iPhone list', function () {
+    $apple = Brand::factory()->create(['name' => 'Apple']);
+
+    $this->actingAs($this->admin)
+        ->post('/admin/products', productPayload([
+            'brand_id' => $apple->id,
+            'category' => ProductCategory::Tablet->value,
+            'name' => 'iPad Air (M2) Wi-Fi',
+            'imei' => 'DMPXK2ABCD12',
+            'variant' => '128 GB · Space Gray',
+            'images' => [UploadedFile::fake()->create('front.webp', 120, 'image/webp')],
+        ]))
+        ->assertSessionHasNoErrors();
+
+    expect(Product::sole())
+        ->category->toBe(ProductCategory::Tablet)
+        ->name->toBe('iPad Air (M2) Wi-Fi');
+});
+
+it('requires a known kind of device', function (?string $category) {
+    $this->actingAs($this->admin)
+        ->post('/admin/products', productPayload([
+            'category' => $category,
+            'images' => [UploadedFile::fake()->create('front.webp', 120, 'image/webp')],
+        ]))
+        ->assertSessionHasErrors('category');
+
+    expect(Product::count())->toBe(0);
+})->with([
+    'missing' => null,
+    'unknown' => 'LAPTOP',
 ]);
 
 it('explains in Indonesian when a photo is too large', function () {

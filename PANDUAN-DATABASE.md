@@ -119,12 +119,12 @@ Angka-angka itu bisa diubah di `config/palugada.php`.
 
 ## 4. Pengaturan toko di `.env`
 
-| Isian                                                                 | Kegunaan                                                         |
-| --------------------------------------------------------------------- | ---------------------------------------------------------------- |
-| `STORE_WHATSAPP`                                                      | Nomor kasir, diawali 62. **Bawaannya nomor contoh**              |
-| `PAYMENT_BANK_NAME`, `PAYMENT_ACCOUNT_NUMBER`, `PAYMENT_ACCOUNT_NAME` | Rekening tujuan. Ketiganya harus diisi                           |
-| `PAYMENT_QRIS_IMAGE`                                                  | Gambar QRIS di dalam folder `public`, misalnya `images/qris.png` |
-| `STORE_TIMEZONE`                                                      | Zona waktu untuk laporan, bawaannya `Asia/Makassar` (WITA)       |
+| Isian                                                                                 | Kegunaan                                                                                                                              |
+| ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `STORE_WHATSAPP`                                                                      | Nomor kasir, diawali 62. **Bawaannya nomor contoh**                                                                                   |
+| `PAYMENT_BANK_1_NAME`, `PAYMENT_BANK_1_ACCOUNT_NUMBER`, `PAYMENT_BANK_1_ACCOUNT_NAME` | Rekening tujuan. Ganti angka `1` dengan `2` atau `3` untuk rekening berikutnya. Satu rekening baru tampil kalau ketiga isiannya diisi |
+| `PAYMENT_QRIS_IMAGE`                                                                  | Gambar QRIS di dalam folder `public`, misalnya `images/qris.png`                                                                      |
+| `STORE_TIMEZONE`                                                                      | Zona waktu untuk laporan, bawaannya `Asia/Makassar` (WITA)                                                                            |
 
 Selama rekening atau QRIS dikosongkan, halaman bayar menampilkan data **contoh** dengan peringatan agar tidak mengirim uang sungguhan.
 

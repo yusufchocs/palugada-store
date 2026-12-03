@@ -7,6 +7,13 @@ use App\Models\Product;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
+/**
+ * VALIDASI UNGGAH BUKTI PEMBAYARAN
+ *
+ * Isian:
+ *  - method : QRIS atau TRANSFER
+ *  - proof  : foto bukti (JPG/PNG/WebP, maksimal 5 MB)
+ */
 class SubmitPaymentRequest extends FormRequest
 {
     /**
@@ -21,6 +28,8 @@ class SubmitPaymentRequest extends FormRequest
     }
 
     /**
+     * Pesan error berbahasa Indonesia.
+     *
      * @return array<string, string>
      */
     public function messages(): array

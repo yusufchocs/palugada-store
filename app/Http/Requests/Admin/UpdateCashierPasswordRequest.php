@@ -6,10 +6,15 @@ use App\Models\User;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rules\Password;
 
+/**
+ * VALIDASI GANTI PASSWORD KASIR (pemilik)
+ */
 class UpdateCashierPasswordRequest extends FormRequest
 {
     /**
-     * Each cashier's form keeps its own errors.
+     * Setiap kasir punya formulirnya sendiri di satu halaman. Error disimpan
+     * terpisah per kasir ("password-{id}"), supaya pesan error tidak muncul
+     * di formulir kasir lain.
      */
     public function prepareForValidation(): void
     {

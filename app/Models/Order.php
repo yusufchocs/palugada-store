@@ -21,18 +21,28 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 /**
- * One checkout by a buyer. Until it is collected or cancelled, its units are
- * kept for them.
+ * MODEL ORDER: SATU PESANAN PEMBELI (tabel `orders`)
  *
- * Every change of state goes through a method here, which locks the order and
- * checks the state it starts from, so two people acting at once cannot both
- * succeed.
+ * Perjalanan status pesanan:
+ *
+ *   PENDING_PAYMENT ──submitProof()──▶ PAYMENT_REVIEW ──approvePayment()──▶ PAID ──complete()──▶ COMPLETED
+ *   (menunggu bayar)                   (bukti dicek kasir)                   (lunas)             (sudah diambil)
+ *          ▲                                   │
+ *          └─────────rejectPayment()───────────┘
+ *
+ *   PENDING_PAYMENT ──cancel()──▶ CANCELLED   (oleh pembeli, kasir, atau otomatis setelah lewat batas waktu)
+ *
+ * PRINSIP PENTING: status pesanan HANYA boleh diubah lewat method di file ini.
+ * Setiap perubahan lewat transition(), yang mengunci baris pesanan di
+ * database lalu memastikan status awalnya benar. Akibatnya, kalau dua orang
+ * bertindak bersamaan (misalnya kasir menekan "Terima" tepat saat pembeli
+ * menekan "Batalkan"), hanya satu yang berhasil.
  *
  * @property int $id
  * @property string $code
  * @property int $user_id
  * @property OrderStatus $status
- * @property int $total Whole rupiah.
+ * @property int $total Rupiah bulat.
  * @property PaymentMethod|null $payment_method
  * @property string|null $payment_proof
  * @property Carbon|null $proof_uploaded_at
@@ -57,6 +67,8 @@ class Order extends Model
     use HasFactory;
 
     /**
+     * Konversi otomatis isi kolom ke tipe PHP (teks → enum, tanggal → Carbon).
+     *
      * @return array<string, string>
      */
     protected function casts(): array
@@ -74,7 +86,13 @@ class Order extends Model
         ];
     }
 
+    // ---------------------------------------------------------------------
+    // RELASI
+    // ---------------------------------------------------------------------
+
     /**
+     * Pembeli pemilik pesanan (orders.user_id → users.id).
+     *
      * @return BelongsTo<User, $this>
      */
     public function user(): BelongsTo
@@ -83,7 +101,7 @@ class Order extends Model
     }
 
     /**
-     * The staff member who accepted the payment.
+     * Kasir atau pemilik yang menerima pembayaran (orders.confirmed_by → users.id).
      *
      * @return BelongsTo<User, $this>
      */
@@ -93,6 +111,8 @@ class Order extends Model
     }
 
     /**
+     * Unit-unit di dalam pesanan (salinan saat dipesan).
+     *
      * @return HasMany<OrderItem, $this>
      */
     public function items(): HasMany
@@ -100,8 +120,159 @@ class Order extends Model
         return $this->hasMany(OrderItem::class);
     }
 
+    // ---------------------------------------------------------------------
+    // TAHAP 1: PEMBELI MENGUNGGAH BUKTI BAYAR
+    // ---------------------------------------------------------------------
+
     /**
-     * A code the buyer can read out, dated by the store's own calendar.
+     * PENDING_PAYMENT → PAYMENT_REVIEW
+     *
+     * Simpan cara bayar dan lokasi file bukti, lalu pesanan menunggu dicek kasir.
+     * Kalau sebelumnya ada bukti yang ditolak, file lamanya dihapus.
+     *
+     * @return bool false kalau pesanan sudah tidak menunggu pembayaran.
+     */
+    public function submitProof(PaymentMethod $method, string $path): bool
+    {
+        $previousProof = $this->payment_proof;
+
+        $submitted = $this->transition(OrderStatus::PendingPayment, fn (): array => [
+            'status' => OrderStatus::PaymentReview,
+            'payment_method' => $method,
+            'payment_proof' => $path,
+            'proof_uploaded_at' => now(),
+            'rejection_reason' => null,
+        ]);
+
+        if ($submitted && $previousProof !== null && $previousProof !== $path) {
+            Storage::disk(self::proofDisk())->delete($previousProof);
+        }
+
+        return $submitted;
+    }
+
+    // ---------------------------------------------------------------------
+    // TAHAP 2: KASIR MEMERIKSA BUKTI (terima atau tolak)
+    //
+    // $proofKey adalah sidik bukti yang DILIHAT kasir di layarnya. Kalau
+    // pembeli mengunggah bukti baru saat kasir masih melihat bukti lama,
+    // sidiknya tidak cocok dan aksi kasir ditolak. Jadi bukti yang belum
+    // pernah dilihat kasir tidak mungkin ikut diterima.
+    // ---------------------------------------------------------------------
+
+    /**
+     * PAYMENT_REVIEW → PAID
+     *
+     * Uang sudah masuk. Semua unit di pesanan menjadi SOLD (terjual), dicopot
+     * dari unggulan, dan nama kasir yang menerima dicatat.
+     */
+    public function approvePayment(User $staff, string $proofKey): bool
+    {
+        return $this->transition(OrderStatus::PaymentReview, function (self $order) use ($staff, $proofKey): ?array {
+            if ($order->proofKey() !== $proofKey) {
+                return null;
+            }
+
+            $this->updateUnits($order, ['status' => UnitStatus::Sold, 'is_featured' => false]);
+
+            return [
+                'status' => OrderStatus::Paid,
+                'paid_at' => now(),
+                'confirmed_by' => $staff->id,
+            ];
+        });
+    }
+
+    /**
+     * PAYMENT_REVIEW → PENDING_PAYMENT
+     *
+     * Bukti tidak valid. Alasannya disimpan supaya pembeli tahu yang harus
+     * diperbaiki, dan batas bayar diperpanjang supaya pembeli sempat
+     * mengunggah ulang (minimal 6 jam, lihat config/palugada.php).
+     */
+    public function rejectPayment(string $reason, string $proofKey): bool
+    {
+        return $this->transition(OrderStatus::PaymentReview, function (self $order) use ($reason, $proofKey): ?array {
+            if ($order->proofKey() !== $proofKey) {
+                return null;
+            }
+
+            $retryDeadline = now()->addHours((int) config('palugada.orders.retry_hours'));
+
+            return [
+                'status' => OrderStatus::PendingPayment,
+                'rejection_reason' => $reason,
+                // Pakai yang lebih lama: sisa waktu lama atau batas baru.
+                'payment_due_at' => $order->payment_due_at->greaterThan($retryDeadline)
+                    ? $order->payment_due_at
+                    : $retryDeadline,
+            ];
+        });
+    }
+
+    // ---------------------------------------------------------------------
+    // TAHAP 3: PEMBELI MENGAMBIL UNIT DI TOKO
+    // ---------------------------------------------------------------------
+
+    /**
+     * PAID → COMPLETED
+     */
+    public function complete(): bool
+    {
+        return $this->transition(OrderStatus::Paid, fn (): array => [
+            'status' => OrderStatus::Completed,
+            'completed_at' => now(),
+        ]);
+    }
+
+    // ---------------------------------------------------------------------
+    // PEMBATALAN
+    // ---------------------------------------------------------------------
+
+    /**
+     * PENDING_PAYMENT → CANCELLED
+     *
+     * Hanya pesanan yang BELUM membayar yang bisa dibatalkan. Unit-unitnya
+     * kembali Ready (AVAILABLE) dan bisa dibeli orang lain.
+     *
+     * @param  OrderCanceller  $by  Siapa yang membatalkan: pembeli, toko, atau sistem.
+     */
+    public function cancel(OrderCanceller $by): bool
+    {
+        return $this->transition(OrderStatus::PendingPayment, function (self $order) use ($by): array {
+            $this->updateUnits($order, ['status' => UnitStatus::Available], onlyFrom: UnitStatus::Booking);
+
+            return [
+                'status' => OrderStatus::Cancelled,
+                'cancelled_at' => now(),
+                'cancelled_by' => $by,
+            ];
+        });
+    }
+
+    /**
+     * Batalkan otomatis semua pesanan yang lewat batas waktu bayar.
+     *
+     * Dipanggil oleh middleware CancelOverdueOrders setiap kali web dibuka
+     * (XAMPP tidak punya penjadwal tugas). Pesanan yang buktinya sedang dicek
+     * kasir (PAYMENT_REVIEW) tidak ikut dibatalkan.
+     */
+    public static function cancelOverdue(): void
+    {
+        self::query()
+            ->where('status', OrderStatus::PendingPayment)
+            ->where('payment_due_at', '<=', now())
+            ->get()
+            ->each(fn (self $order) => $order->cancel(OrderCanceller::System));
+    }
+
+    // ---------------------------------------------------------------------
+    // FUNGSI BANTU
+    // ---------------------------------------------------------------------
+
+    /**
+     * Buat kode pesanan yang mudah dibacakan, misalnya "PLG-261203-AB3XK"
+     * (tanggal menurut jam toko + 5 huruf acak). Diulang kalau kebetulan sudah dipakai.
      */
     public static function newCode(): string
     {
@@ -115,7 +286,8 @@ class Order extends Model
     }
 
     /**
-     * The order keeping a unit off the shelf, if there is one.
+     * Pesanan yang sedang "memegang" sebuah unit (belum selesai dan belum batal),
+     * atau null kalau tidak ada.
      */
     public static function holding(Product $product): ?self
     {
@@ -126,119 +298,25 @@ class Order extends Model
     }
 
     /**
-     * Attach the buyer's proof of payment for the cashier to check. Returns
-     * false when the order no longer waits for one.
-     */
-    public function submitProof(PaymentMethod $method, string $path): bool
-    {
-        $previous = $this->payment_proof;
-
-        $submitted = $this->transition(OrderStatus::PendingPayment, fn (): array => [
-            'status' => OrderStatus::PaymentReview,
-            'payment_method' => $method,
-            'payment_proof' => $path,
-            'proof_uploaded_at' => now(),
-            'rejection_reason' => null,
-        ]);
-
-        // A rejected proof is replaced by the new one.
-        if ($submitted && $previous !== null && $previous !== $path) {
-            Storage::disk(self::proofDisk())->delete($previous);
-        }
-
-        return $submitted;
-    }
-
-    /**
-     * The money arrived: the units are sold. The key names the proof the
-     * cashier looked at, so a newer one is never accepted unseen.
-     */
-    public function approvePayment(User $staff, string $proofKey): bool
-    {
-        return $this->transition(OrderStatus::PaymentReview, function (self $order) use ($staff, $proofKey): ?array {
-            if ($order->proofKey() !== $proofKey) {
-                return null;
-            }
-
-            $this->updateUnits($order, ['status' => UnitStatus::Sold, 'is_featured' => false]);
-
-            return ['status' => OrderStatus::Paid, 'paid_at' => now(), 'confirmed_by' => $staff->id];
-        });
-    }
-
-    /**
-     * The proof does not hold up. The buyer gets time to send another.
-     */
-    public function rejectPayment(string $reason, string $proofKey): bool
-    {
-        return $this->transition(OrderStatus::PaymentReview, function (self $order) use ($reason, $proofKey): ?array {
-            if ($order->proofKey() !== $proofKey) {
-                return null;
-            }
-
-            $retry = now()->addHours((int) config('palugada.orders.retry_hours'));
-
-            return [
-                'status' => OrderStatus::PendingPayment,
-                'rejection_reason' => $reason,
-                // Never shorter than what was left.
-                'payment_due_at' => $order->payment_due_at->greaterThan($retry) ? $order->payment_due_at : $retry,
-            ];
-        });
-    }
-
-    /**
-     * The buyer collected the units.
-     */
-    public function complete(): bool
-    {
-        return $this->transition(OrderStatus::Paid, fn (): array => [
-            'status' => OrderStatus::Completed,
-            'completed_at' => now(),
-        ]);
-    }
-
-    /**
-     * Cancel an order that still waits for payment and put its units back on
-     * sale. Returns false when it can no longer be cancelled.
-     */
-    public function cancel(OrderCanceller $by): bool
-    {
-        return $this->transition(OrderStatus::PendingPayment, function (self $order) use ($by): array {
-            $this->updateUnits($order, ['status' => UnitStatus::Available], UnitStatus::Booking);
-
-            return ['status' => OrderStatus::Cancelled, 'cancelled_at' => now(), 'cancelled_by' => $by];
-        });
-    }
-
-    /**
-     * Cancel every order whose payment deadline has passed. One with a proof
-     * waiting is left for the cashier to decide.
-     */
-    public static function cancelOverdue(): void
-    {
-        self::query()
-            ->where('status', OrderStatus::PendingPayment)
-            ->where('payment_due_at', '<=', now())
-            ->get()
-            ->each(fn (self $order) => $order->cancel(OrderCanceller::System));
-    }
-
-    /**
-     * Identifies the current proof without revealing where it is stored.
+     * Sidik bukti bayar saat ini (hash dari lokasi file), tanpa membocorkan
+     * lokasi file aslinya ke browser.
      */
     public function proofKey(): ?string
     {
         return $this->payment_proof === null ? null : sha1($this->payment_proof);
     }
 
+    /**
+     * Nama "disk" penyimpanan bukti bayar. Bukti disimpan PRIVAT karena bisa
+     * memuat data rekening.
+     */
     public static function proofDisk(): string
     {
         return (string) config('palugada.payment.proof_disk');
     }
 
     /**
-     * What the pages show about an order.
+     * Data pesanan yang dikirim ke halaman React.
      *
      * @return array<string, mixed>
      */
@@ -264,23 +342,42 @@ class Order extends Model
         ];
     }
 
+    /**
+     * URL pesanan memakai kode, bukan id: /pesanan/PLG-261203-AB3XK.
+     * Nomor urut pesanan tidak bisa ditebak dari URL.
+     */
     public function getRouteKeyName(): string
     {
         return 'code';
     }
 
     /**
-     * Move the order from one state to the next while its row is locked. The
-     * callback returns the changes, or null to leave the order alone.
+     * MESIN PERUBAHAN STATUS. Semua tahap di atas lewat sini.
      *
-     * @param  Closure(self): (array<string, mixed>|null)  $changes
+     * Alur:
+     *  1. Buka transaksi database.
+     *  2. Baca ulang pesanan sambil MENGUNCI barisnya (lockForUpdate). Orang
+     *     lain yang ingin mengubah pesanan yang sama harus menunggu.
+     *  3. Kalau statusnya bukan $from (sudah diubah orang lain), batalkan → false.
+     *  4. Jalankan $changes untuk mendapat kolom yang diubah. Kalau hasilnya
+     *     null, batalkan → false.
+     *  5. Simpan perubahan, lalu samakan objek ini dengan data terbaru → true.
+     *
+     * @param  OrderStatus  $from  Status yang WAJIB dimiliki pesanan sebelum diubah.
+     * @param  Closure(self): (array<string, mixed>|null)  $changes  Mengembalikan kolom yang diubah, atau null untuk membatalkan.
      */
     private function transition(OrderStatus $from, Closure $changes): bool
     {
         return DB::transaction(function () use ($from, $changes): bool {
             $order = self::query()->lockForUpdate()->findOrFail($this->id);
 
-            if ($order->status !== $from || ($update = $changes($order)) === null) {
+            if ($order->status !== $from) {
+                return false;
+            }
+
+            $update = $changes($order);
+
+            if ($update === null) {
                 return false;
             }
 
@@ -292,12 +389,17 @@ class Order extends Model
     }
 
     /**
-     * @param  array<string, mixed>  $values
+     * Ubah kolom semua unit (products) yang ada di pesanan ini.
+     *
+     * @param  array<string, mixed>  $values  Kolom yang diubah.
+     * @param  UnitStatus|null  $onlyFrom  Kalau diisi, hanya unit dengan status ini yang diubah.
      */
     private function updateUnits(self $order, array $values, ?UnitStatus $onlyFrom = null): void
     {
+        $productIds = $order->items()->whereNotNull('product_id')->pluck('product_id');
+
         Product::query()
-            ->whereIn('id', $order->items()->whereNotNull('product_id')->pluck('product_id'))
+            ->whereIn('id', $productIds)
             ->when($onlyFrom, fn (Builder $query) => $query->where('status', $onlyFrom))
             ->update($values);
     }

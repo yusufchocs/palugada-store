@@ -7,10 +7,14 @@ export type OrderStatus =
 
 export type PaymentMethod = 'QRIS' | 'TRANSFER';
 
-export type PaymentInfo = {
-    bank_name: string;
+export type BankAccount = {
+    name: string;
     account_number: string;
     account_name: string;
+};
+
+export type PaymentInfo = {
+    banks: BankAccount[];
     qris_image: string | null;
     bank_is_example: boolean;
     qris_is_example: boolean;

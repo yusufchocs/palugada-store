@@ -11,21 +11,22 @@ use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
+/**
+ * VALIDASI DAN PROSES LOGIN
+ *
+ * Selain memeriksa isian, kelas ini juga membatasi percobaan login:
+ * setelah 5 kali salah dengan email + alamat IP yang sama, login dikunci
+ * selama 60 detik. Ini mencegah orang menebak password terus-menerus.
+ */
 class LoginRequest extends FormRequest
 {
-    /**
-     * Attempts allowed per throttle key before the login is locked.
-     */
+    /** Jumlah percobaan salah sebelum login dikunci. */
     private const MAX_ATTEMPTS = 5;
 
-    /**
-     * How long a locked out login stays locked, in seconds.
-     */
+    /** Lama login dikunci, dalam detik. */
     private const DECAY_SECONDS = 60;
 
     /**
-     * Get the validation rules that apply to the request.
-     *
      * @return array<string, array<int, string>>
      */
     public function rules(): array
@@ -38,8 +39,14 @@ class LoginRequest extends FormRequest
     }
 
     /**
-     * Sign in with the request's credentials. A switched off account gets the
-     * same answer as a wrong password.
+     * Coba login dengan email dan password dari formulir.
+     *
+     * Alur:
+     *  1. Tolak kalau sudah terlalu banyak percobaan salah.
+     *  2. Cocokkan email + password, dan akun harus aktif (is_active = true).
+     *     Akun nonaktif mendapat jawaban yang sama dengan password salah.
+     *  3. Kalau gagal: catat satu percobaan salah, lalu tampilkan error.
+     *  4. Kalau berhasil: hapus catatan percobaan salah.
      *
      * @throws ValidationException
      */
@@ -70,7 +77,7 @@ class LoginRequest extends FormRequest
     }
 
     /**
-     * Ensure the login request is not rate limited.
+     * Hentikan login kalau percobaan salah sudah mencapai batas.
      *
      * @throws ValidationException
      */
@@ -93,7 +100,7 @@ class LoginRequest extends FormRequest
     }
 
     /**
-     * Get the rate limiting throttle key for the request.
+     * Kunci penghitung percobaan: gabungan email dan alamat IP.
      */
     public function throttleKey(): string
     {

@@ -5,10 +5,18 @@ namespace App\Http\Requests\Cashier;
 use App\Models\Order;
 use Illuminate\Foundation\Http\FormRequest;
 
+/**
+ * VALIDASI TOLAK BUKTI BAYAR (kasir)
+ *
+ * Isian:
+ *  - proof_key : sidik bukti yang dilihat kasir (lihat Order::proofKey())
+ *  - reason    : alasan penolakan, dibaca pembeli supaya tahu yang harus diperbaiki
+ */
 class RejectPaymentRequest extends FormRequest
 {
     /**
-     * Each order's form keeps its own errors.
+     * Setiap pesanan punya formulir tolak sendiri di Meja Kasir. Error disimpan
+     * terpisah per pesanan ("reject-{id}"), supaya tidak muncul di pesanan lain.
      */
     public function prepareForValidation(): void
     {
@@ -26,7 +34,6 @@ class RejectPaymentRequest extends FormRequest
     {
         return [
             'proof_key' => ['required', 'string'],
-            // The buyer reads this to know what to fix.
             'reason' => ['required', 'string', 'max:200'],
         ];
     }
