@@ -24,6 +24,7 @@ class StoreProductRequest extends FormRequest
             'brand_id' => ['required', 'integer', Rule::exists('brands', 'id')],
             'name' => ['required', 'string', 'max:150'],
             'variant' => $this->variantRules(),
+            'price' => $this->priceRules(),
             'imei' => ['required', 'string', 'digits_between:14,16', Rule::unique('products', 'imei')],
             'battery_health' => ['nullable', 'integer', 'between:0,100'],
             'icloud_status' => ['nullable', 'string', 'max:100'],
@@ -80,6 +81,7 @@ class StoreProductRequest extends FormRequest
         return [
             ...$this->photoMessages(),
             ...$this->variantMessages(),
+            ...$this->priceMessages(),
         ];
     }
 }

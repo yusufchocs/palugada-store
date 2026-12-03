@@ -32,6 +32,7 @@ class ProductFactory extends Factory
             'name' => $name,
             'slug' => Str::slug(implode(' ', [$name, $variant, Str::substr($imei, -4)])),
             'variant' => $variant,
+            'price' => fake()->numberBetween(15, 200) * 100_000,
             'imei' => $imei,
             'battery_health' => fake()->numberBetween(80, 100),
             'icloud_status' => 'Aman · sudah logout',

@@ -1,11 +1,13 @@
-import dashboard from '@/actions/App/Http/Controllers/Admin/DashboardController';
 import { index as catalogIndex } from '@/actions/App/Http/Controllers/CatalogController';
 import home from '@/actions/App/Http/Controllers/HomeController';
 import { button } from '@/components/button-styles';
 import Icon from '@/components/icon';
 import { useScrolledPast } from '@/hooks/use-scrolled-past';
 import logo from '@/images/design/logo.jpg';
+import { accountHome } from '@/lib/account';
 import { scrollToId } from '@/lib/motion';
+import { login } from '@/routes';
+import { index as cartIndex } from '@/routes/cart';
 import { Link, usePage } from '@inertiajs/react';
 import {
     useEffect,
@@ -46,7 +48,11 @@ function useAtLocationSection(enabled: boolean): boolean {
 
 export default function Navbar() {
     const page = usePage();
-    const { admin } = page.props.auth;
+    const { user } = page.props.auth;
+    const isBuyer = user?.role === 'BUYER';
+    const accountLink = user
+        ? accountHome(user.role)
+        : { label: 'Masuk', href: login.url() };
     const [menuOpen, setMenuOpen] = useState(false);
     const scrolled = useScrolledPast(8);
     const onHome = page.component === 'home';
@@ -179,15 +185,35 @@ export default function Navbar() {
                 </nav>
 
                 <div className="flex items-center gap-2">
-                    {/* Only a signed in admin sees this; buyers have no accounts. */}
-                    {admin && (
+                    {isBuyer && (
                         <Link
-                            href={dashboard.url()}
-                            className={button('secondary')}
+                            href={cartIndex.url()}
+                            aria-label={`Keranjang, ${page.props.cartCount} unit`}
+                            className="relative rounded-full p-2.5 text-ink transition hover:bg-ink/5 active:scale-90"
                         >
-                            Dashboard
+                            <Icon name="cart" />
+                            {page.props.cartCount > 0 && (
+                                <span
+                                    aria-hidden="true"
+                                    className="absolute top-0.5 right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-semibold text-white"
+                                >
+                                    {page.props.cartCount}
+                                </span>
+                            )}
                         </Link>
                     )}
+                    <Link
+                        href={accountLink.href}
+                        aria-label={accountLink.label}
+                        className={`${button(user ? 'secondary' : 'primary')} whitespace-nowrap`}
+                    >
+                        {isBuyer && (
+                            <Icon name="user" className="h-4 w-4 sm:hidden" />
+                        )}
+                        <span className={isBuyer ? 'hidden sm:inline' : ''}>
+                            {accountLink.label}
+                        </span>
+                    </Link>
                     <button
                         type="button"
                         onClick={() => setMenuOpen((open) => !open)}

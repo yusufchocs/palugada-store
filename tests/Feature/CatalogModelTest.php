@@ -1,9 +1,9 @@
 <?php
 
 use App\Enums\UnitStatus;
-use App\Models\Admin;
 use App\Models\Brand;
 use App\Models\Product;
+use App\Models\User;
 use Database\Seeders\AdminSeeder;
 use Database\Seeders\BrandSeeder;
 use Database\Seeders\FeaturedProductSeeder;
@@ -46,15 +46,17 @@ it('scopes the catalog to available and featured units', function () {
 });
 
 it('seeds an admin, the brand list and featured units idempotently', function () {
+    config(['palugada.admin.password' => 'kata-sandi-awal-uji']);
+
     $this->seed([AdminSeeder::class, BrandSeeder::class, FeaturedProductSeeder::class]);
     $this->seed([AdminSeeder::class, BrandSeeder::class, FeaturedProductSeeder::class]);
 
-    expect(Admin::count())->toBe(1)
+    expect(User::count())->toBe(1)
         ->and(Brand::count())->toBe(8)
         ->and(Product::count())->toBe(6)
         ->and(Product::featured()->count())->toBe(4);
 
-    $admin = Admin::sole();
+    $admin = User::sole();
 
     expect($admin->username)->toBe(config('palugada.admin.username'))
         ->and(Hash::check(config('palugada.admin.password'), $admin->password))->toBeTrue()
@@ -63,14 +65,16 @@ it('seeds an admin, the brand list and featured units idempotently', function ()
 
 it('keeps a changed admin password when seeding again', function () {
     $this->seed(AdminSeeder::class);
-    Admin::sole()->update(['password' => 'password-baru-yang-panjang']);
+    User::sole()->update(['password' => 'password-baru-yang-panjang']);
 
     $this->seed(AdminSeeder::class);
 
-    expect(Hash::check('password-baru-yang-panjang', Admin::sole()->password))->toBeTrue();
+    expect(Hash::check('password-baru-yang-panjang', User::sole()->password))->toBeTrue();
 });
 
 it('authenticates a seeded admin through the admin guard', function () {
+    config(['palugada.admin.password' => 'kata-sandi-awal-uji']);
+
     $this->seed(AdminSeeder::class);
 
     $credentials = [
@@ -78,6 +82,15 @@ it('authenticates a seeded admin through the admin guard', function () {
         'password' => config('palugada.admin.password'),
     ];
 
-    expect(Auth::guard('admin')->attempt($credentials))->toBeTrue()
-        ->and(Auth::guard('admin')->attempt([...$credentials, 'password' => 'wrong-password']))->toBeFalse();
+    expect(Auth::attempt($credentials))->toBeTrue()
+        ->and(Auth::attempt([...$credentials, 'password' => 'wrong-password']))->toBeFalse();
 });
+
+it('locks the seeded owner behind a random password when none is configured', function (?string $configured) {
+    config(['palugada.admin.password' => $configured]);
+
+    $this->seed(AdminSeeder::class);
+
+    expect(Hash::check('', User::sole()->password))->toBeFalse()
+        ->and(Hash::check('PalugadaAdmin#2026', User::sole()->password))->toBeFalse();
+})->with(['not set' => [null], 'left empty' => ['']]);

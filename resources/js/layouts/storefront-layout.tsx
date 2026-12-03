@@ -1,3 +1,4 @@
+import FlashToast from '@/components/flash-toast';
 import FloatingChat from '@/components/floating-chat';
 import Footer from '@/components/footer';
 import Navbar from '@/components/navbar';
@@ -13,6 +14,7 @@ export default function StorefrontLayout({
             <main className="flex-1">{children}</main>
             <Footer roomForBar={!floatingChat} />
             {floatingChat && <FloatingChat />}
+            <FlashToast />
         </div>
     );
 }

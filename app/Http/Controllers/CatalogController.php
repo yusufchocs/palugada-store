@@ -65,7 +65,7 @@ class CatalogController extends Controller
     /**
      * Show one unit with its gallery, QC results and warranty terms.
      */
-    public function show(Product $product): Response
+    public function show(Request $request, Product $product): Response
     {
         if (! $product->status->isListed() || $product->is_hidden) {
             throw new NotFoundHttpException;
@@ -73,6 +73,7 @@ class CatalogController extends Controller
 
         return Inertia::render('products/show', [
             'product' => $product->load('brand:id,name,slug'),
+            'inCart' => (bool) $request->user()?->cart()->whereKey($product->id)->exists(),
             'relatedProducts' => Product::query()
                 ->listed()
                 ->whereBelongsTo($product->brand)

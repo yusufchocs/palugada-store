@@ -1,22 +1,21 @@
 <?php
 
-use App\Models\Admin;
+use App\Models\User;
 use Illuminate\Auth\Events\Lockout;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Schema;
 use Inertia\Testing\AssertableInertia;
 
-it('serves the sign in page at /adminlogin only', function () {
-    $this->get('/adminlogin')
+it('serves the sign in page at /login and forwards the old address', function () {
+    $this->get('/login')
         ->assertOk()
         ->assertInertia(fn (AssertableInertia $page) => $page->component('auth/login'));
 
-    $this->get('/login')->assertNotFound();
-    $this->get('/register')->assertNotFound();
+    $this->get('/adminlogin')->assertRedirect('/login');
 });
 
 it('signs an admin in and opens the dashboard', function () {
-    $admin = Admin::factory()->create([
+    $admin = User::factory()->owner()->create([
         'email' => 'owner@palugada.test',
         'password' => 'secret-password',
     ]);
@@ -26,11 +25,11 @@ it('signs an admin in and opens the dashboard', function () {
         'password' => 'secret-password',
     ])->assertRedirect(route('admin.dashboard'));
 
-    $this->assertAuthenticatedAs($admin, 'admin');
+    $this->assertAuthenticatedAs($admin);
 });
 
 it('returns the admin to the page they asked for after signing in', function () {
-    Admin::factory()->create([
+    User::factory()->owner()->create([
         'email' => 'owner@palugada.test',
         'password' => 'secret-password',
     ]);
@@ -44,7 +43,7 @@ it('returns the admin to the page they asked for after signing in', function () 
 });
 
 it('rejects a wrong admin password', function () {
-    Admin::factory()->create([
+    User::factory()->owner()->create([
         'email' => 'owner@palugada.test',
         'password' => 'secret-password',
     ]);
@@ -54,11 +53,11 @@ it('rejects a wrong admin password', function () {
         'password' => 'wrong-password',
     ])->assertSessionHasErrors('email');
 
-    $this->assertGuest('admin');
+    $this->assertGuest();
 });
 
 it('does not accept the admin username in place of the email', function () {
-    Admin::factory()->create([
+    User::factory()->owner()->create([
         'username' => 'palugada.admin',
         'password' => 'secret-password',
     ]);
@@ -68,11 +67,11 @@ it('does not accept the admin username in place of the email', function () {
         'password' => 'secret-password',
     ])->assertSessionHasErrors('email');
 
-    $this->assertGuest('admin');
+    $this->assertGuest();
 });
 
 it('rate limits an admin email after five failed attempts', function () {
-    Admin::factory()->create([
+    User::factory()->owner()->create([
         'email' => 'owner@palugada.test',
         'password' => 'secret-password',
     ]);
@@ -101,7 +100,7 @@ it('rate limits an admin email after five failed attempts', function () {
         'password' => 'secret-password',
     ])->assertSessionHasErrors('email');
 
-    $this->assertGuest('admin');
+    $this->assertGuest();
 });
 
 it('redirects guests from the dashboard to the login page', function () {
@@ -109,13 +108,13 @@ it('redirects guests from the dashboard to the login page', function () {
 });
 
 it('sends a signed in admin away from the sign in page', function () {
-    $this->actingAs(Admin::factory()->create(), 'admin')
+    $this->actingAs(User::factory()->owner()->create())
         ->get(route('login'))
         ->assertRedirect(route('admin.dashboard'));
 });
 
 it('shows the dashboard summary to a signed in admin', function () {
-    $this->actingAs(Admin::factory()->create(), 'admin')
+    $this->actingAs(User::factory()->owner()->create())
         ->get('/admin/dashboard')
         ->assertOk()
         ->assertInertia(fn (AssertableInertia $page) => $page
@@ -124,17 +123,17 @@ it('shows the dashboard summary to a signed in admin', function () {
             ->has('stats.booked_units')
             ->has('stats.sold_units')
             ->has('bookedUnits')
-            ->where('auth.admin.email', fn (string $email) => $email !== '')
-            ->missing('auth.admin.password')
+            ->where('auth.user.role', 'OWNER')
+            ->missing('auth.user.password')
         );
 });
 
 it('logs an admin out', function () {
-    $this->actingAs(Admin::factory()->create(), 'admin')
-        ->post('/admin/logout')
+    $this->actingAs(User::factory()->owner()->create())
+        ->post('/logout')
         ->assertRedirect(route('login'));
 
-    $this->assertGuest('admin');
+    $this->assertGuest();
 });
 
 it('stores session ids with a user_id column', function () {

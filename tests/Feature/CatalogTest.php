@@ -166,19 +166,15 @@ it('keeps a booked unit page open but hides sold ones behind a 404', function ()
     $this->get(route('products.show', $sold))->assertNotFound();
 });
 
-it('never sends a price or the full imei to the storefront', function () {
+it('never sends the full imei to the storefront', function () {
     $product = Product::factory()->featured()->create(['imei' => '356789102345699']);
 
     foreach ([route('home'), route('products.index'), route('products.show', $product)] as $url) {
-        $response = $this->get($url);
-
-        expect($response->content())->not->toContain('price')
-            ->and($response->content())->not->toContain('356789102345699');
+        expect($this->get($url)->content())->not->toContain('356789102345699');
     }
 
     $this->get(route('products.show', $product))
         ->assertInertia(fn (AssertableInertia $page) => $page
-            ->missing('product.price_min')
             ->missing('product.imei')
             ->where('product.masked_imei', '***********5699')
         );
@@ -223,5 +219,24 @@ it('lists each storage size once, without colors, smallest first', function () {
     $this->get(route('products.index'))
         ->assertInertia(fn (AssertableInertia $page) => $page
             ->where('storageOptions', ['64 GB', '128 GB', '1 TB'])
+        );
+});
+
+it('sends each price to the storefront, empty when it is not set', function (?int $price) {
+    $product = Product::factory()->create(['price' => $price]);
+
+    $this->get(route('products.show', $product->slug))
+        ->assertInertia(fn (AssertableInertia $page) => $page->where('product.price', $price));
+})->with([
+    'priced' => [4_750_000],
+    'not priced yet' => [null],
+]);
+
+it('gives photo addresses that work on any host and port', function () {
+    $product = Product::factory()->create(['main_image' => 'products/1/depan.webp']);
+
+    $this->get(route('products.show', $product))
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('product.image_urls.0', '/storage/products/1/depan.webp')
         );
 });

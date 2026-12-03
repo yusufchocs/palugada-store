@@ -7,6 +7,7 @@ declare module '@inertiajs/core' {
             name: string;
             auth: Auth;
             store: StoreProfile;
+            cartCount: number;
             flash: { status: string | null };
             [key: string]: unknown;
         };

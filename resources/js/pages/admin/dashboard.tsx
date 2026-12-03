@@ -6,6 +6,7 @@ import { button } from '@/components/button-styles';
 import EmptyState from '@/components/empty-state';
 import Icon, { type IconName } from '@/components/icon';
 import AdminLayout from '@/layouts/admin-layout';
+import { dashboard as cashierDashboard } from '@/routes/cashier';
 import type { Product, UnitStatus } from '@/types';
 import { Head, Link, router } from '@inertiajs/react';
 
@@ -46,7 +47,7 @@ export default function AdminDashboard({
     bookedUnits,
 }: {
     stats: DashboardStats;
-    bookedUnits: Product[];
+    bookedUnits: Array<Product & { order_code: string | null }>;
 }) {
     function changeStatus(product: Product, status: UnitStatus) {
         router.patch(
@@ -58,7 +59,7 @@ export default function AdminDashboard({
 
     return (
         <AdminLayout title="Dashboard">
-            <Head title="Dashboard Admin" />
+            <Head title="Dashboard" />
 
             <div className="grid gap-4 sm:grid-cols-3">
                 {statCards.map((card) => (
@@ -92,14 +93,21 @@ export default function AdminDashboard({
             <section className="mt-10">
                 <h2 className="text-lg font-semibold">Unit Dibooking</h2>
                 <p className="mt-1 text-sm text-muted">
-                    Booking dibuat di menu{' '}
+                    Unit dari pesanan web diurus di{' '}
+                    <Link
+                        href={cashierDashboard.url()}
+                        className="font-semibold text-primary"
+                    >
+                        Meja Kasir
+                    </Link>
+                    . Untuk penjualan di luar web, booking dibuat di menu{' '}
                     <Link
                         href={productsIndex.url()}
                         className="font-semibold text-primary"
                     >
                         Produk
-                    </Link>{' '}
-                    setelah pembeli sepakat lewat WhatsApp.
+                    </Link>
+                    .
                 </p>
 
                 <div className="mt-4">
@@ -126,29 +134,41 @@ export default function AdminDashboard({
                                             {product.imei}
                                         </p>
                                     </div>
-                                    <div className="flex flex-wrap gap-2">
-                                        <button
-                                            type="button"
-                                            onClick={() =>
-                                                changeStatus(
-                                                    product,
-                                                    'AVAILABLE',
-                                                )
-                                            }
-                                            className={button('secondary')}
+                                    {product.order_code ? (
+                                        <Link
+                                            href={cashierDashboard.url()}
+                                            className="text-sm font-semibold text-primary hover:text-primary-hover"
                                         >
-                                            Batalkan booking
-                                        </button>
-                                        <button
-                                            type="button"
-                                            onClick={() =>
-                                                changeStatus(product, 'SOLD')
-                                            }
-                                            className={button('primary')}
-                                        >
-                                            Tandai terjual
-                                        </button>
-                                    </div>
+                                            Pesanan {product.order_code}
+                                        </Link>
+                                    ) : (
+                                        <div className="flex flex-wrap gap-2">
+                                            <button
+                                                type="button"
+                                                onClick={() =>
+                                                    changeStatus(
+                                                        product,
+                                                        'AVAILABLE',
+                                                    )
+                                                }
+                                                className={button('secondary')}
+                                            >
+                                                Batalkan booking
+                                            </button>
+                                            <button
+                                                type="button"
+                                                onClick={() =>
+                                                    changeStatus(
+                                                        product,
+                                                        'SOLD',
+                                                    )
+                                                }
+                                                className={button('primary')}
+                                            >
+                                                Tandai terjual
+                                            </button>
+                                        </div>
+                                    )}
                                 </li>
                             ))}
                         </ul>

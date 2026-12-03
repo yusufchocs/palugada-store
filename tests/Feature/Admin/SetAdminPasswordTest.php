@@ -1,10 +1,10 @@
 <?php
 
-use App\Models\Admin;
+use App\Models\User;
 use Illuminate\Support\Facades\Hash;
 
 beforeEach(function () {
-    $this->admin = Admin::factory()->create(['email' => 'owner@palugada.test']);
+    $this->admin = User::factory()->owner()->create(['email' => 'owner@palugada.test']);
     $this->oldHash = $this->admin->password;
 });
 
@@ -42,4 +42,12 @@ it('refuses the default password', function () {
 
 it('fails for an email without an admin account', function () {
     $this->artisan('admin:password', ['email' => 'tidak-ada@palugada.test'])->assertFailed();
+});
+
+it('does not set the password of an account that is not the owner', function () {
+    $cashier = User::factory()->cashier()->create(['email' => 'kasir@palugada.test']);
+
+    $this->artisan('admin:password', ['email' => 'kasir@palugada.test'])->assertFailed();
+
+    expect($cashier->refresh()->password)->toBe($this->oldHash);
 });

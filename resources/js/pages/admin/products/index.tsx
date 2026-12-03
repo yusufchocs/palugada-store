@@ -1,3 +1,4 @@
+import { formatRupiah } from '@/lib/format';
 import {
     create,
     edit,
@@ -111,6 +112,7 @@ export default function ProductIndex({
                             <tr>
                                 {[
                                     'Unit',
+                                    'Harga',
                                     'IMEI',
                                     'Status',
                                     'Unggulan',
@@ -158,6 +160,15 @@ export default function ProductIndex({
                                             </div>
                                         </div>
                                     </td>
+                                    <td className={cell}>
+                                        {product.price === null ? (
+                                            <span className="font-semibold text-danger">
+                                                Belum diisi
+                                            </span>
+                                        ) : (
+                                            formatRupiah(product.price)
+                                        )}
+                                    </td>
                                     <td className={cell}>{product.imei}</td>
                                     <td className={cell}>
                                         {/* Choosing "Booking" here is how a unit gets booked. */}
@@ -176,7 +187,7 @@ export default function ProductIndex({
                                                     { preserveScroll: true },
                                                 )
                                             }
-                                            className={`${fieldClass} w-32 py-1.5`}
+                                            className={`${fieldClass} min-w-32 py-1.5`}
                                         >
                                             {statuses.map((status) => (
                                                 <option

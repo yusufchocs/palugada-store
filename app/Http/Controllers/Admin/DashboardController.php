@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Enums\UnitStatus;
 use App\Http\Controllers\Controller;
+use App\Models\Order;
 use App\Models\Product;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -26,7 +27,11 @@ class DashboardController extends Controller
                 ->with('brand:id,name')
                 ->oldest('updated_at')
                 ->get()
-                ->map(fn (Product $product): Product => $product->makeVisible('imei')),
+                // A unit a web order holds is handled at the cashier desk.
+                ->map(fn (Product $product): array => [
+                    ...$product->makeVisible('imei')->toArray(),
+                    'order_code' => Order::holding($product)?->code,
+                ]),
         ]);
     }
 }

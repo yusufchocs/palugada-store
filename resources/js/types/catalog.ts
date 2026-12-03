@@ -20,6 +20,8 @@ export type Product = {
     imei?: string;
     masked_imei: string;
     variant: string;
+    /** Whole rupiah; null until the owner fills it in. */
+    price: number | null;
     battery_health: number | null;
     completeness: string;
     qc_passed: boolean;

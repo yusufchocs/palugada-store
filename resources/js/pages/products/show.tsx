@@ -1,6 +1,8 @@
 import { index as catalogIndex } from '@/actions/App/Http/Controllers/CatalogController';
+import AddToCart, { useCanBuy } from '@/components/add-to-cart';
 import { button } from '@/components/button-styles';
 import Icon from '@/components/icon';
+import PriceTag from '@/components/price-tag';
 import ProductCard from '@/components/product-card';
 import ProductGallery from '@/components/product-gallery';
 import Reveal from '@/components/reveal';
@@ -16,13 +18,18 @@ import { Head, Link, usePage } from '@inertiajs/react';
 export default function ProductShow({
     product,
     relatedProducts,
+    inCart,
 }: {
     product: Product;
     relatedProducts: Product[];
+    inCart: boolean;
 }) {
     const page = usePage();
+    const canBuy = useCanBuy(product);
     const { store } = page.props;
     const [chatRef, chatInView] = useInView<HTMLAnchorElement>();
+    // Adding to the cart is the main action where it is possible.
+    const chatStyle = canBuy ? 'secondary' : 'primary';
 
     const link =
         typeof window === 'undefined'
@@ -63,6 +70,10 @@ export default function ProductShow({
                         <h1 className="text-3xl font-semibold tracking-tight text-ink md:text-5xl">
                             {product.name}
                         </h1>
+                        <PriceTag
+                            product={product}
+                            className="mt-3 text-2xl md:text-3xl"
+                        />
                         <Availability
                             product={product}
                             className="mt-3 text-xl"
@@ -87,18 +98,29 @@ export default function ProductShow({
                             </div>
                         )}
 
+                        {canBuy && (
+                            <AddToCart
+                                product={product}
+                                inCart={inCart}
+                                size="large"
+                                className="mt-6 w-full"
+                            />
+                        )}
+
                         <a
                             ref={chatRef}
                             href={enquiryUrl}
                             target="_blank"
                             rel="noreferrer noopener"
-                            className={`${button('primary', 'large')} mt-6 w-full`}
+                            className={`${button(chatStyle, 'large')} ${canBuy ? 'mt-3' : 'mt-6'} w-full`}
                         >
-                            <img
-                                src={whatsappButtonIcon}
-                                alt=""
-                                className="h-5 w-5"
-                            />
+                            {!canBuy && (
+                                <img
+                                    src={whatsappButtonIcon}
+                                    alt=""
+                                    className="h-5 w-5"
+                                />
+                            )}
                             Tanya via WhatsApp
                         </a>
                     </div>
@@ -176,21 +198,35 @@ export default function ProductShow({
                         <p className="truncate text-sm font-semibold text-ink">
                             {product.name}
                         </p>
-                        <Availability product={product} className="text-xs" />
+                        <div className="flex flex-wrap items-center gap-x-3">
+                            <PriceTag product={product} className="text-sm" />
+                            <Availability
+                                product={product}
+                                className="text-xs"
+                            />
+                        </div>
                     </div>
-                    <a
-                        href={enquiryUrl}
-                        target="_blank"
-                        rel="noreferrer noopener"
-                        className={`${button('primary', 'medium')} shrink-0`}
-                    >
-                        <img
-                            src={whatsappButtonIcon}
-                            alt=""
-                            className="h-4 w-4"
+                    {canBuy ? (
+                        <AddToCart
+                            product={product}
+                            inCart={inCart}
+                            className="shrink-0"
                         />
-                        Tanya via WhatsApp
-                    </a>
+                    ) : (
+                        <a
+                            href={enquiryUrl}
+                            target="_blank"
+                            rel="noreferrer noopener"
+                            className={`${button('primary', 'medium')} shrink-0`}
+                        >
+                            <img
+                                src={whatsappButtonIcon}
+                                alt=""
+                                className="h-4 w-4"
+                            />
+                            Tanya via WhatsApp
+                        </a>
+                    )}
                 </div>
             </div>
         </StorefrontLayout>

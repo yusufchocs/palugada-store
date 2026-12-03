@@ -3,6 +3,9 @@ import type { SVGProps } from 'react';
 /** The 24px line icons of the design file, drawn in the current text colour. */
 const paths = {
     menu: 'M4 7h16M4 12h16M4 17h16',
+    cart: 'M3 4h2.5l2 11h10l2.5-8H6.5M9 19.5h.01M17 19.5h.01',
+    chart: 'M4 20h16M6 20v-7M12 20V5M18 20v-11',
+    user: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 20a8 8 0 0 1 16 0',
     close: 'M6 6l12 12M18 6L6 18',
     'arrow-left': 'M19 12H5M11 18l-6-6 6-6',
     'chevron-left': 'M15 18l-6-6 6-6',

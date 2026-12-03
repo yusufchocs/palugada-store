@@ -1,5 +1,6 @@
 import { show } from '@/actions/App/Http/Controllers/CatalogController';
 import imageIcon from '@/images/design/image.svg';
+import PriceTag from '@/components/price-tag';
 import { Availability, UnitSpecs } from '@/components/unit-availability';
 import type { Product } from '@/types';
 import { Link } from '@inertiajs/react';
@@ -49,6 +50,7 @@ export default function ProductCard({
                 <h3 className="text-sm font-semibold text-ink md:text-xl">
                     {product.name}
                 </h3>
+                <PriceTag product={product} className="text-base md:text-xl" />
 
                 <div className="mt-auto flex flex-col gap-2 pt-2">
                     <div>

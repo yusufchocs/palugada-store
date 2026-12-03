@@ -64,6 +64,30 @@ trait ValidatesUnitEntry
     }
 
     /**
+     * Whole rupiah. The limits catch a price typed with digits missing or
+     * doubled.
+     *
+     * @return array<int, string>
+     */
+    protected function priceRules(): array
+    {
+        return ['required', 'integer', 'min:10000', 'max:1000000000'];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    protected function priceMessages(): array
+    {
+        return [
+            'price.required' => 'Isi harga unit.',
+            'price.integer' => 'Harga harus berupa angka bulat dalam rupiah.',
+            'price.min' => 'Harga minimal Rp 10.000.',
+            'price.max' => 'Harga maksimal Rp 1.000.000.000.',
+        ];
+    }
+
+    /**
      * Rules for one uploaded photo, capped at what PHP will accept.
      *
      * @return array<int, mixed>

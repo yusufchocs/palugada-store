@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Enums\UserRole;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
@@ -40,8 +41,13 @@ class HandleInertiaRequests extends Middleware
             'name' => config('app.name'),
             'store' => config('palugada.store'),
             'auth' => [
-                'admin' => $request->user('admin'),
+                // Only what the pages show.
+                'user' => $request->user()?->only(['id', 'name', 'email', 'role']),
             ],
+            // Only buyers have a cart.
+            'cartCount' => fn (): int => $request->user()?->role === UserRole::Buyer
+                ? $request->user()->cart()->count()
+                : 0,
             'flash' => [
                 'status' => $request->session()->get('status'),
             ],

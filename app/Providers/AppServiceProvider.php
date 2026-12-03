@@ -2,12 +2,14 @@
 
 namespace App\Providers;
 
+use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Contracts\Auth\CanResetPassword;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
 
@@ -28,6 +30,8 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->configureDefaults();
         $this->configurePasswordResetMail();
+
+        Route::model('cashier', User::class);
     }
 
     /**
@@ -40,7 +44,7 @@ class AppServiceProvider extends ServiceProvider
                 ? $notifiable->getEmailForPasswordReset()
                 : '';
 
-            $expiresIn = (int) config('auth.passwords.admins.expire', 60);
+            $expiresIn = (int) config('auth.passwords.users.expire', 60);
 
             return (new MailMessage)
                 ->subject('Atur Ulang Password '.config('palugada.store.name'))

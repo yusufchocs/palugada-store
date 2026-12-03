@@ -1,15 +1,15 @@
 <?php
 
 use App\Enums\UnitStatus;
-use App\Models\Admin;
 use App\Models\Brand;
 use App\Models\Product;
+use App\Models\User;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia;
 
 beforeEach(function () {
-    $this->admin = Admin::factory()->create();
+    $this->admin = User::factory()->owner()->create();
     Storage::fake(Product::imagesDisk());
 });
 
@@ -22,6 +22,7 @@ function productPayload(array $overrides = []): array
         'name' => 'iPhone 12',
         'imei' => '356789102345699',
         'variant' => '4GB / 128GB · Purple',
+        'price' => 4500000,
         'battery_health' => 88,
         'completeness' => 'Fullset Original',
         'qc_passed' => true,
@@ -47,7 +48,7 @@ it('keeps guests out of every product route', function () {
 it('lists the catalog for an admin', function () {
     $product = Product::factory()->create(['name' => 'Galaxy S22 Ultra']);
 
-    $this->actingAs($this->admin, 'admin')
+    $this->actingAs($this->admin)
         ->get('/admin/products')
         ->assertOk()
         ->assertInertia(fn (AssertableInertia $page) => $page
@@ -62,21 +63,21 @@ it('filters the catalog by search term and status', function () {
     Product::factory()->create(['name' => 'iPhone 13 Pro', 'imei' => '356789102345601']);
     Product::factory()->sold()->create(['name' => 'Galaxy S22 Ultra', 'imei' => '356789102345602']);
 
-    $this->actingAs($this->admin, 'admin')
+    $this->actingAs($this->admin)
         ->get('/admin/products?search=galaxy')
         ->assertInertia(fn (AssertableInertia $page) => $page
             ->has('products.data', 1)
             ->where('products.data.0.name', 'Galaxy S22 Ultra')
         );
 
-    $this->actingAs($this->admin, 'admin')
+    $this->actingAs($this->admin)
         ->get('/admin/products?search=356789102345601')
         ->assertInertia(fn (AssertableInertia $page) => $page
             ->has('products.data', 1)
             ->where('products.data.0.name', 'iPhone 13 Pro')
         );
 
-    $this->actingAs($this->admin, 'admin')
+    $this->actingAs($this->admin)
         ->get('/admin/products?status=sold')
         ->assertInertia(fn (AssertableInertia $page) => $page
             ->has('products.data', 1)
@@ -92,7 +93,7 @@ it('stores a new unit with its photos and derived slug', function () {
         ],
     ]);
 
-    $this->actingAs($this->admin, 'admin')
+    $this->actingAs($this->admin)
         ->post('/admin/products', $payload)
         ->assertRedirect(route('admin.products.index'))
         ->assertSessionHas('status');
@@ -113,7 +114,7 @@ it('stores a new unit with its photos and derived slug', function () {
 it('rejects a duplicate imei', function () {
     Product::factory()->create(['imei' => '356789102345699']);
 
-    $this->actingAs($this->admin, 'admin')
+    $this->actingAs($this->admin)
         ->post('/admin/products', productPayload([
             'images' => [UploadedFile::fake()->create('front.webp', 120, 'image/webp')],
         ]))
@@ -123,7 +124,7 @@ it('rejects a duplicate imei', function () {
 });
 
 it('requires at least one photo on create', function () {
-    $this->actingAs($this->admin, 'admin')
+    $this->actingAs($this->admin)
         ->post('/admin/products', productPayload())
         ->assertSessionHasErrors('images');
 
@@ -131,7 +132,7 @@ it('requires at least one photo on create', function () {
 });
 
 it('rejects a battery health outside 0 to 100', function () {
-    $this->actingAs($this->admin, 'admin')
+    $this->actingAs($this->admin)
         ->post('/admin/products', productPayload([
             'battery_health' => 140,
             'images' => [UploadedFile::fake()->create('front.webp', 120, 'image/webp')],
@@ -150,7 +151,7 @@ it('updates a unit, keeps chosen photos and deletes the rest', function () {
         'imei' => '356789102345699',
     ]);
 
-    $this->actingAs($this->admin, 'admin')
+    $this->actingAs($this->admin)
         ->post("/admin/products/{$product->id}", productPayload([
             'name' => 'iPhone 12 Mini',
             'variant' => '4GB / 128GB · Green',
@@ -173,7 +174,7 @@ it('updates a unit, keeps chosen photos and deletes the rest', function () {
 it('refuses an update that would leave a unit without photos', function () {
     $product = Product::factory()->create(['images' => ['products/only.webp']]);
 
-    $this->actingAs($this->admin, 'admin')
+    $this->actingAs($this->admin)
         ->post("/admin/products/{$product->id}", productPayload([
             'imei' => $product->imei,
             'kept_images' => [],
@@ -187,7 +188,7 @@ it('refuses to keep a photo that belongs to another unit', function () {
     $product = Product::factory()->create(['images' => ['products/mine.webp']]);
     Product::factory()->create(['images' => ['products/theirs.webp'], 'imei' => '356789102345610']);
 
-    $this->actingAs($this->admin, 'admin')
+    $this->actingAs($this->admin)
         ->post("/admin/products/{$product->id}", productPayload([
             'imei' => $product->imei,
             'kept_images' => ['products/theirs.webp'],
@@ -201,7 +202,7 @@ it('lets the same unit keep its own imei while editing', function () {
         'images' => ['products/only.webp'],
     ]);
 
-    $this->actingAs($this->admin, 'admin')
+    $this->actingAs($this->admin)
         ->post("/admin/products/{$product->id}", productPayload([
             'imei' => '356789102345699',
             'kept_images' => ['products/only.webp'],
@@ -212,13 +213,13 @@ it('lets the same unit keep its own imei while editing', function () {
 it('toggles the featured flag both ways', function () {
     $product = Product::factory()->create(['is_featured' => false]);
 
-    $this->actingAs($this->admin, 'admin')
+    $this->actingAs($this->admin)
         ->patch("/admin/products/{$product->id}/featured")
         ->assertRedirect();
 
     expect($product->refresh()->is_featured)->toBeTrue();
 
-    $this->actingAs($this->admin, 'admin')
+    $this->actingAs($this->admin)
         ->patch("/admin/products/{$product->id}/featured");
 
     expect($product->refresh()->is_featured)->toBeFalse();
@@ -227,7 +228,7 @@ it('toggles the featured flag both ways', function () {
 it('archives a unit instead of deleting it', function () {
     $product = Product::factory()->featured()->create();
 
-    $this->actingAs($this->admin, 'admin')
+    $this->actingAs($this->admin)
         ->patch("/admin/products/{$product->id}/archive")
         ->assertRedirect(route('admin.products.index'));
 
@@ -245,7 +246,7 @@ it('deletes a unit and its photos for good once the word is typed', function () 
     $disk->put($photo, 'x');
     $product->update(['images' => [$photo]]);
 
-    $this->actingAs($this->admin, 'admin')
+    $this->actingAs($this->admin)
         ->delete("/admin/products/{$product->id}", ['confirmation' => ' HAPUS '])
         ->assertRedirect(route('admin.products.index'))
         ->assertSessionHas('status');
@@ -257,7 +258,7 @@ it('deletes a unit and its photos for good once the word is typed', function () 
 it('keeps the unit when the confirmation word is missing or wrong', function (array $payload) {
     $product = Product::factory()->create();
 
-    $this->actingAs($this->admin, 'admin')
+    $this->actingAs($this->admin)
         ->delete("/admin/products/{$product->id}", $payload)
         ->assertInvalid(['confirmation' => 'Ketik "hapus" untuk menghapus unit ini.']);
 
@@ -279,13 +280,13 @@ it('does not let a guest delete a unit', function () {
 it('still gives the admin the full imei it needs', function () {
     $product = Product::factory()->create(['imei' => '356789102345699']);
 
-    $this->actingAs($this->admin, 'admin')
+    $this->actingAs($this->admin)
         ->get('/admin/products')
         ->assertInertia(fn (AssertableInertia $page) => $page
             ->where('products.data.0.imei', '356789102345699')
         );
 
-    $this->actingAs($this->admin, 'admin')
+    $this->actingAs($this->admin)
         ->get("/admin/products/{$product->id}/edit")
         ->assertInertia(fn (AssertableInertia $page) => $page
             ->where('product.imei', '356789102345699')
@@ -296,7 +297,7 @@ it('shows the create and edit forms', function () {
     Brand::factory()->create();
     $product = Product::factory()->create();
 
-    $this->actingAs($this->admin, 'admin')
+    $this->actingAs($this->admin)
         ->get('/admin/products/create')
         ->assertOk()
         ->assertInertia(fn (AssertableInertia $page) => $page
@@ -305,7 +306,7 @@ it('shows the create and edit forms', function () {
             ->has('brands')
         );
 
-    $this->actingAs($this->admin, 'admin')
+    $this->actingAs($this->admin)
         ->get("/admin/products/{$product->id}/edit")
         ->assertOk()
         ->assertInertia(fn (AssertableInertia $page) => $page
@@ -316,7 +317,7 @@ it('shows the create and edit forms', function () {
 });
 
 it('saves the QC checklist and shows the passed components to shoppers', function () {
-    $this->actingAs($this->admin, 'admin')
+    $this->actingAs($this->admin)
         ->post('/admin/products', productPayload([
             'qc_checklist' => ['screen', 'signal'],
             'true_tone' => 'Tidak Ada',
@@ -336,7 +337,7 @@ it('saves the QC checklist and shows the passed components to shoppers', functio
 });
 
 it('rejects a QC checklist component the store does not check', function () {
-    $this->actingAs($this->admin, 'admin')
+    $this->actingAs($this->admin)
         ->post('/admin/products', productPayload([
             'qc_checklist' => ['screen', 'teleporter'],
             'images' => [UploadedFile::fake()->create('front.webp', 120, 'image/webp')],
@@ -349,7 +350,7 @@ it('rejects a QC checklist component the store does not check', function () {
 it('clears the QC checklist when every component is unchecked', function () {
     $product = Product::factory()->create(['images' => ['products/only.webp']]);
 
-    $this->actingAs($this->admin, 'admin')
+    $this->actingAs($this->admin)
         ->post("/admin/products/{$product->id}", productPayload([
             'imei' => $product->imei,
             'kept_images' => ['products/only.webp'],
@@ -363,7 +364,7 @@ it('gives the form the official iPhone list and which brand is Apple', function 
     $apple = Brand::factory()->create(['name' => 'Apple']);
     Brand::factory()->create(['name' => 'Samsung']);
 
-    $this->actingAs($this->admin, 'admin')
+    $this->actingAs($this->admin)
         ->get('/admin/products/create')
         ->assertInertia(fn (AssertableInertia $page) => $page
             ->where('appleBrandIds', [$apple->id])
@@ -375,7 +376,7 @@ it('gives the form the official iPhone list and which brand is Apple', function 
 it('stores an iPhone picked from the official list', function () {
     $apple = Brand::factory()->create(['name' => 'Apple']);
 
-    $this->actingAs($this->admin, 'admin')
+    $this->actingAs($this->admin)
         ->post('/admin/products', productPayload([
             'brand_id' => $apple->id,
             'name' => 'iPhone 15 Pro',
@@ -393,7 +394,7 @@ it('stores an iPhone picked from the official list', function () {
 it('rejects an iPhone model that is not on the official list', function () {
     $apple = Brand::factory()->create(['name' => 'Apple']);
 
-    $this->actingAs($this->admin, 'admin')
+    $this->actingAs($this->admin)
         ->post('/admin/products', productPayload([
             'brand_id' => $apple->id,
             'name' => 'iPhone 15 Ultra',
@@ -408,7 +409,7 @@ it('rejects an iPhone model that is not on the official list', function () {
 it('rejects a storage size or color that model was never sold in', function (string $variant) {
     $apple = Brand::factory()->create(['name' => 'Apple']);
 
-    $this->actingAs($this->admin, 'admin')
+    $this->actingAs($this->admin)
         ->post('/admin/products', productPayload([
             'brand_id' => $apple->id,
             'name' => 'iPhone 15 Pro',
@@ -425,7 +426,7 @@ it('rejects a storage size or color that model was never sold in', function (str
 ]);
 
 it('explains in Indonesian when a photo is too large', function () {
-    $this->actingAs($this->admin, 'admin')
+    $this->actingAs($this->admin)
         ->post('/admin/products', productPayload([
             'images' => [UploadedFile::fake()->create('besar.webp', Product::maxPhotoKilobytes() + 1, 'image/webp')],
         ]))
@@ -437,7 +438,7 @@ it('explains in Indonesian when a photo is too large', function () {
 it('saves an edit to a unit that was entered without photos', function () {
     $product = Product::factory()->create(['images' => [], 'imei' => '356789102345699']);
 
-    $this->actingAs($this->admin, 'admin')
+    $this->actingAs($this->admin)
         ->post("/admin/products/{$product->id}", productPayload([
             'imei' => '356789102345699',
             'warranty_days' => 60,
@@ -449,7 +450,7 @@ it('saves an edit to a unit that was entered without photos', function () {
 });
 
 it('names missing fields in Indonesian on the unit form', function () {
-    $this->actingAs($this->admin, 'admin')
+    $this->actingAs($this->admin)
         ->post('/admin/products', productPayload([
             'name' => null,
             'name' => '',
@@ -465,7 +466,7 @@ it('names missing fields in Indonesian on the unit form', function () {
 it('lets the admin book a unit, which shows it as not ready, and release it again', function () {
     $product = Product::factory()->create();
 
-    $this->actingAs($this->admin, 'admin')
+    $this->actingAs($this->admin)
         ->patch(route('admin.products.status', $product->id), ['status' => UnitStatus::Booking->value])
         ->assertSessionHas('status');
 
@@ -473,7 +474,7 @@ it('lets the admin book a unit, which shows it as not ready, and release it agai
     $this->get(route('products.show', $product))
         ->assertInertia(fn (AssertableInertia $page) => $page->where('product.status', 'BOOKING'));
 
-    $this->actingAs($this->admin, 'admin')
+    $this->actingAs($this->admin)
         ->patch(route('admin.products.status', $product->id), ['status' => UnitStatus::Available->value]);
 
     $this->get(route('products.show', $product))
@@ -492,7 +493,7 @@ it('does not let a guest change the status of a unit', function () {
 it('rejects an unknown unit status', function () {
     $product = Product::factory()->create();
 
-    $this->actingAs($this->admin, 'admin')
+    $this->actingAs($this->admin)
         ->patch(route('admin.products.status', $product->id), ['status' => 'RESERVED'])
         ->assertSessionHasErrors('status');
 
@@ -504,7 +505,7 @@ it('lists booked units on the dashboard with their full IMEI', function () {
     Product::factory()->create();
     Product::factory()->sold()->create();
 
-    $this->actingAs($this->admin, 'admin')
+    $this->actingAs($this->admin)
         ->get('/admin/dashboard')
         ->assertInertia(fn (AssertableInertia $page) => $page
             ->where('stats.available_units', 1)
@@ -519,7 +520,7 @@ it('gives a second alike unit its own address instead of failing', function () {
     $first = ['name' => 'Galaxy A54', 'variant' => '128 GB · Black'];
 
     foreach (['356789102340001', '356789102350001'] as $imei) {
-        $this->actingAs($this->admin, 'admin')
+        $this->actingAs($this->admin)
             ->post('/admin/products', productPayload([
                 ...$first,
                 'imei' => $imei,
@@ -535,7 +536,7 @@ it('gives a second alike unit its own address instead of failing', function () {
 });
 
 it('asks for both the storage size and the color', function (string $variant) {
-    $this->actingAs($this->admin, 'admin')
+    $this->actingAs($this->admin)
         ->post('/admin/products', productPayload([
             'variant' => $variant,
             'images' => [UploadedFile::fake()->create('front.webp', 120, 'image/webp')],
@@ -546,7 +547,7 @@ it('asks for both the storage size and the color', function (string $variant) {
 it('leaves a hidden unit hidden after an edit', function () {
     $product = Product::factory()->create(['is_hidden' => true, 'imei' => '356789102345699']);
 
-    $this->actingAs($this->admin, 'admin')
+    $this->actingAs($this->admin)
         ->post("/admin/products/{$product->id}", productPayload())
         ->assertSessionHasNoErrors();
 
@@ -556,7 +557,7 @@ it('leaves a hidden unit hidden after an edit', function () {
 it('stops featuring a unit once it is sold', function () {
     $product = Product::factory()->featured()->create();
 
-    $this->actingAs($this->admin, 'admin')
+    $this->actingAs($this->admin)
         ->patch("/admin/products/{$product->id}/status", ['status' => UnitStatus::Sold->value]);
 
     expect($product->refresh()->is_featured)->toBeFalse();
@@ -570,7 +571,7 @@ it('returns to the same filtered list after archiving', function () {
     $product = Product::factory()->create();
     $list = route('admin.products.index', ['status' => 'AVAILABLE']);
 
-    $this->actingAs($this->admin, 'admin')
+    $this->actingAs($this->admin)
         ->from($list)
         ->patch("/admin/products/{$product->id}/archive")
         ->assertRedirect($list);
@@ -579,7 +580,55 @@ it('returns to the same filtered list after archiving', function () {
 it('moves back to the last page when the requested one is empty', function () {
     Product::factory()->create();
 
-    $this->actingAs($this->admin, 'admin')
+    $this->actingAs($this->admin)
         ->get('/admin/products?page=3')
         ->assertRedirect(url('/admin/products?page=1'));
+});
+
+it('saves the price in whole rupiah when a unit is added', function () {
+    Storage::fake(Product::imagesDisk());
+
+    $this->actingAs($this->admin)
+        ->post('/admin/products', productPayload([
+            'price' => '5250000',
+            'images' => [UploadedFile::fake()->create('front.webp', 120, 'image/webp')],
+        ]))
+        ->assertSessionHasNoErrors();
+
+    expect(Product::sole()->price)->toBe(5_250_000);
+});
+
+it('rejects an unusable price', function (mixed $price, string $message) {
+    $this->actingAs($this->admin)
+        ->post('/admin/products', productPayload(['price' => $price]))
+        ->assertInvalid(['price' => $message]);
+
+    expect(Product::count())->toBe(0);
+})->with([
+    'empty' => ['', 'Isi harga unit.'],
+    'with dots' => ['5.250.000', 'Harga harus berupa angka bulat dalam rupiah.'],
+    'too small' => [9999, 'Harga minimal Rp 10.000.'],
+    'negative' => [-5000000, 'Harga minimal Rp 10.000.'],
+    'too large' => [1000000001, 'Harga maksimal Rp 1.000.000.000.'],
+]);
+
+it('requires a price when a unit entered earlier is edited, then changes it', function () {
+    $product = Product::factory()->create([
+        'brand_id' => Brand::factory()->create(['name' => 'Samsung'])->id,
+        'price' => null,
+    ]);
+    $form = productPayload([
+        'brand_id' => $product->brand_id,
+        'imei' => $product->imei,
+    ]);
+
+    $this->actingAs($this->admin)
+        ->post("/admin/products/{$product->id}", [...$form, 'price' => null])
+        ->assertInvalid(['price' => 'Isi harga unit.']);
+
+    $this->actingAs($this->admin)
+        ->post("/admin/products/{$product->id}", [...$form, 'price' => 6100000])
+        ->assertSessionHasNoErrors();
+
+    expect($product->refresh()->price)->toBe(6_100_000);
 });

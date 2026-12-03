@@ -8,8 +8,8 @@ use App\Http\Requests\Admin\DestroyProductRequest;
 use App\Http\Requests\Admin\StoreProductRequest;
 use App\Http\Requests\Admin\UpdateProductRequest;
 use App\Http\Requests\Admin\UpdateProductStatusRequest;
-use App\Models\Admin;
 use App\Models\Brand;
+use App\Models\Order;
 use App\Models\Product;
 use App\Support\AppleCatalog;
 use Illuminate\Http\RedirectResponse;
@@ -83,8 +83,7 @@ class ProductController extends Controller
 
         $product = new Product($this->attributesFrom($data));
         $product->slug = Product::slugFor($data['name'], $data['variant'], $data['imei']);
-        $admin = Auth::guard('admin')->user();
-        $product->created_by_admin = $admin instanceof Admin ? $admin->id : null;
+        $product->created_by_admin = (int) Auth::id();
         $product->save();
 
         // Each unit keeps its photos in a folder of its own, named by its id.
@@ -153,12 +152,16 @@ class ProductController extends Controller
     }
 
     /**
-     * Book a unit for a buyer, release it again, or mark it sold. Buyers
-     * cannot do this themselves; they arrange it with the store on WhatsApp.
+     * Book a unit, release it again, or mark it sold, for sales made outside
+     * the web. A unit held by a web order is changed through that order.
      */
     public function updateStatus(UpdateProductStatusRequest $request, Product $product): RedirectResponse
     {
         $status = UnitStatus::from((string) $request->validated('status'));
+
+        if ($status !== $product->status && $refusal = $this->heldByOrder($product)) {
+            return back()->with('status', $refusal);
+        }
 
         $product->update([
             'status' => $status,
@@ -179,6 +182,10 @@ class ProductController extends Controller
      */
     public function archive(Product $product): RedirectResponse
     {
+        if ($refusal = $this->heldByOrder($product)) {
+            return back()->with('status', $refusal);
+        }
+
         $product->update([
             'status' => UnitStatus::Sold,
             'is_featured' => false,
@@ -194,6 +201,10 @@ class ProductController extends Controller
      */
     public function destroy(DestroyProductRequest $request, Product $product): RedirectResponse
     {
+        if ($refusal = $this->heldByOrder($product)) {
+            return back()->with('status', $refusal);
+        }
+
         $photos = $product->images;
         $directory = $product->imagesDirectory();
 
@@ -205,6 +216,18 @@ class ProductController extends Controller
 
         return back(fallback: route('admin.products.index'))
             ->with('status', "Unit {$product->name} dihapus permanen.");
+    }
+
+    /**
+     * Why the unit's stock state cannot be changed here, if an order holds it.
+     */
+    private function heldByOrder(Product $product): ?string
+    {
+        $order = Order::holding($product);
+
+        return $order
+            ? "Unit {$product->name} ada di pesanan {$order->code}. Batalkan pesanan itu dulu di Meja Kasir."
+            : null;
     }
 
     /**
@@ -220,6 +243,7 @@ class ProductController extends Controller
             'name' => $data['name'],
             'imei' => $data['imei'],
             'variant' => $data['variant'],
+            'price' => $data['price'],
             'battery_health' => $data['battery_health'] ?? null,
             'icloud_status' => $data['icloud_status'] ?? 'Aman · sudah logout',
             'region' => $data['region'] ?? 'Indonesia (PA/A)',

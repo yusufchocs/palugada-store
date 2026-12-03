@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Auth;
 
+use App\Models\User;
 use Illuminate\Auth\Events\Lockout;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Auth;
@@ -37,20 +38,22 @@ class LoginRequest extends FormRequest
     }
 
     /**
-     * Sign the store administrator in with the request's credentials.
+     * Sign in with the request's credentials. A switched off account gets the
+     * same answer as a wrong password.
      *
      * @throws ValidationException
      */
-    public function authenticate(): void
+    public function authenticate(): User
     {
         $this->ensureIsNotRateLimited();
 
         $credentials = [
-            'email' => (string) $this->string('email'),
+            'email' => Str::lower(trim((string) $this->string('email'))),
             'password' => (string) $this->string('password'),
+            'is_active' => true,
         ];
 
-        if (! Auth::guard('admin')->attempt($credentials, $this->boolean('remember'))) {
+        if (! Auth::attempt($credentials, $this->boolean('remember'))) {
             RateLimiter::hit($this->throttleKey(), self::DECAY_SECONDS);
 
             throw ValidationException::withMessages([
@@ -59,6 +62,11 @@ class LoginRequest extends FormRequest
         }
 
         RateLimiter::clear($this->throttleKey());
+
+        /** @var User $user */
+        $user = Auth::user();
+
+        return $user;
     }
 
     /**

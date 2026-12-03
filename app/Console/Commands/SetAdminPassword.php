@@ -2,15 +2,16 @@
 
 namespace App\Console\Commands;
 
-use App\Models\Admin;
+use App\Enums\UserRole;
+use App\Models\User;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 
-#[Signature('admin:password {email? : Email of the admin account}')]
-#[Description('Set a new password for a store administrator')]
+#[Signature('admin:password {email? : Email of the owner account}')]
+#[Description('Set a new password for the store owner')]
 class SetAdminPassword extends Command
 {
     /**
@@ -20,10 +21,10 @@ class SetAdminPassword extends Command
     public function handle(): int
     {
         $email = (string) ($this->argument('email') ?: config('palugada.admin.email'));
-        $admin = Admin::query()->where('email', $email)->first();
+        $owner = User::query()->where('email', $email)->where('role', UserRole::Owner)->first();
 
-        if ($admin === null) {
-            $this->error("Tidak ada akun admin dengan email {$email}.");
+        if ($owner === null) {
+            $this->error("Tidak ada akun pemilik dengan email {$email}.");
 
             return self::FAILURE;
         }
@@ -49,12 +50,12 @@ class SetAdminPassword extends Command
         }
 
         // Replacing the remember token signs out "remember me" sessions.
-        $admin->forceFill([
+        $owner->forceFill([
             'password' => $password,
             'remember_token' => Str::random(60),
         ])->save();
 
-        $this->info("Password admin {$email} sudah diganti.");
+        $this->info("Password pemilik {$email} sudah diganti.");
 
         return self::SUCCESS;
     }

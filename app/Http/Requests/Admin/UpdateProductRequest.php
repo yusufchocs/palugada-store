@@ -4,6 +4,7 @@ namespace App\Http\Requests\Admin;
 
 use App\Enums\UnitStatus;
 use App\Http\Requests\Admin\Concerns\ValidatesUnitEntry;
+use App\Models\Order;
 use App\Models\Product;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -27,6 +28,7 @@ class UpdateProductRequest extends FormRequest
             'brand_id' => ['required', 'integer', Rule::exists('brands', 'id')],
             'name' => ['required', 'string', 'max:150'],
             'variant' => $this->variantRules(),
+            'price' => $this->priceRules(),
             'imei' => [
                 'required',
                 'string',
@@ -64,6 +66,7 @@ class UpdateProductRequest extends FormRequest
     {
         $validator->after(function (Validator $validator): void {
             $this->checkAppleCatalog($validator);
+            $this->checkOpenOrder($validator);
 
             $kept = count((array) $this->input('kept_images', []));
             $uploaded = count((array) $this->file('images', []));
@@ -81,6 +84,22 @@ class UpdateProductRequest extends FormRequest
                 $validator->errors()->add('images', 'Jumlah foto melebihi batas maksimum.');
             }
         });
+    }
+
+    /**
+     * Editing may not change the stock state of a unit an order holds.
+     */
+    private function checkOpenOrder(Validator $validator): void
+    {
+        $product = $this->route('product');
+
+        if (! $product instanceof Product || $this->input('status') === $product->status->value) {
+            return;
+        }
+
+        if ($order = Order::holding($product)) {
+            $validator->errors()->add('status', "Status tidak bisa diubah karena unit ada di pesanan {$order->code}.");
+        }
     }
 
     /**
@@ -103,6 +122,7 @@ class UpdateProductRequest extends FormRequest
         return [
             ...$this->photoMessages(),
             ...$this->variantMessages(),
+            ...$this->priceMessages(),
         ];
     }
 }

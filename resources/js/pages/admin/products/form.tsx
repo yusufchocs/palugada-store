@@ -7,6 +7,7 @@ import FormField, { fieldClass } from '@/components/form-field';
 import PhotoDropzone from '@/components/photo-dropzone';
 import UnitIdentityFields from '@/components/unit-identity-fields';
 import AdminLayout from '@/layouts/admin-layout';
+import { groupDigits } from '@/lib/format';
 import { compressAllToWebp } from '@/lib/image';
 import type { AppleSeries, Product, SelectOption } from '@/types';
 import { Head, Link, useForm } from '@inertiajs/react';
@@ -23,6 +24,7 @@ type ProductFormData = {
     name: string;
     imei: string;
     variant: string;
+    price: string;
     battery_health: string;
     completeness: string;
     icloud_status: string;
@@ -78,6 +80,7 @@ export default function ProductForm({
         name: product?.name ?? '',
         imei: product?.imei ?? '',
         variant: product?.variant ?? '',
+        price: product?.price?.toString() ?? '',
         battery_health: product?.battery_health?.toString() ?? '',
         completeness: product?.completeness ?? 'Unit, kabel charger, box',
         icloud_status: product?.icloud_status ?? 'Aman · sudah logout',
@@ -264,6 +267,30 @@ export default function ProductForm({
                             }))
                         }
                     />
+
+                    <FormField
+                        label="Harga (Rp)"
+                        error={errors.price}
+                        htmlFor="price"
+                    >
+                        {/* Dots are only for reading; the digits are sent. */}
+                        <input
+                            id="price"
+                            type="text"
+                            inputMode="numeric"
+                            placeholder="5.250.000"
+                            value={groupDigits(data.price)}
+                            onChange={(event) =>
+                                setData(
+                                    'price',
+                                    event.target.value
+                                        .replace(/\D/g, '')
+                                        .slice(0, 10),
+                                )
+                            }
+                            className={fieldClass}
+                        />
+                    </FormField>
 
                     <FormField label="IMEI" error={errors.imei} htmlFor="imei">
                         <input

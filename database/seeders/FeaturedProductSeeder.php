@@ -3,9 +3,10 @@
 namespace Database\Seeders;
 
 use App\Enums\UnitStatus;
-use App\Models\Admin;
+use App\Enums\UserRole;
 use App\Models\Brand;
 use App\Models\Product;
+use App\Models\User;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Str;
 use RuntimeException;
@@ -24,7 +25,7 @@ class FeaturedProductSeeder extends Seeder
             throw new RuntimeException('Run BrandSeeder before FeaturedProductSeeder.');
         }
 
-        $adminId = Admin::value('id');
+        $ownerId = User::query()->where('role', UserRole::Owner)->value('id');
 
         foreach ($this->units() as $unit) {
             $slug = Str::slug(implode(' ', [
@@ -40,6 +41,7 @@ class FeaturedProductSeeder extends Seeder
                     'name' => $unit['name'],
                     'slug' => $slug,
                     'variant' => $unit['variant'],
+                    'price' => $unit['price'],
                     'battery_health' => $unit['battery_health'],
                     'completeness' => $unit['completeness'],
                     'qc_passed' => true,
@@ -49,7 +51,7 @@ class FeaturedProductSeeder extends Seeder
                     'status' => UnitStatus::Available,
                     'main_image' => $unit['main_image'],
                     'gallery_images' => $unit['gallery_images'],
-                    'created_by_admin' => $adminId,
+                    'created_by_admin' => $ownerId,
                 ],
             );
         }
@@ -61,6 +63,7 @@ class FeaturedProductSeeder extends Seeder
      *     name: string,
      *     imei: string,
      *     variant: string,
+     *     price: int,
      *     battery_health: int,
      *     completeness: string,
      *     qc_notes: string,
@@ -76,6 +79,7 @@ class FeaturedProductSeeder extends Seeder
                 'brand' => 'apple',
                 'name' => 'iPhone 11',
                 'imei' => '356789102345671',
+                'price' => 3500000,
                 'variant' => '128 GB · Black',
                 'battery_health' => 89,
                 'completeness' => 'Fullset Original',
@@ -88,6 +92,7 @@ class FeaturedProductSeeder extends Seeder
                 'brand' => 'apple',
                 'name' => 'iPhone 13 Pro',
                 'imei' => '356789102345672',
+                'price' => 8500000,
                 'variant' => '256 GB · Sierra Blue',
                 'battery_health' => 92,
                 'completeness' => 'Unit + Charger',
@@ -100,6 +105,7 @@ class FeaturedProductSeeder extends Seeder
                 'brand' => 'samsung',
                 'name' => 'Samsung Galaxy S22 Ultra',
                 'imei' => '356789102345673',
+                'price' => 7500000,
                 'variant' => '256 GB · Phantom Black',
                 'battery_health' => 90,
                 'completeness' => 'Fullset Original',
@@ -112,6 +118,7 @@ class FeaturedProductSeeder extends Seeder
                 'brand' => 'xiaomi',
                 'name' => 'Xiaomi Redmi Note 12 Pro',
                 'imei' => '356789102345674',
+                'price' => 2400000,
                 'variant' => '256 GB · Glacier Blue',
                 'battery_health' => 95,
                 'completeness' => 'Fullset Original',
@@ -124,6 +131,7 @@ class FeaturedProductSeeder extends Seeder
                 'brand' => 'oppo',
                 'name' => 'Oppo Reno 8 5G',
                 'imei' => '356789102345675',
+                'price' => 3000000,
                 'variant' => '256 GB · Shimmer Gold',
                 'battery_health' => 93,
                 'completeness' => 'Unit Only',
@@ -136,6 +144,7 @@ class FeaturedProductSeeder extends Seeder
                 'brand' => 'vivo',
                 'name' => 'Vivo V25 5G',
                 'imei' => '356789102345676',
+                'price' => 2700000,
                 'variant' => '128 GB · Sunrise Gold',
                 'battery_health' => 91,
                 'completeness' => 'Unit + Charger',

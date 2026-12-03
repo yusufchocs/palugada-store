@@ -1,6 +1,9 @@
 <?php
 
+use App\Http\Middleware\CancelOverdueOrders;
+use App\Http\Middleware\EnsureUserHasRole;
 use App\Http\Middleware\HandleInertiaRequests;
+use App\Http\Middleware\SignOutInactiveAccounts;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -25,6 +28,8 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->web(append: [
             HandleInertiaRequests::class,
+            SignOutInactiveAccounts::class,
+            CancelOverdueOrders::class,
             AddLinkHeadersForPreloadedAssets::class,
         ]);
 
@@ -34,7 +39,11 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->redirectGuestsTo(fn (): string => route('login'));
 
-        $middleware->redirectUsersTo(fn (): string => route('admin.dashboard'));
+        $middleware->redirectUsersTo(
+            fn (Request $request): string => route($request->user()?->role->homeRoute() ?? 'home'),
+        );
+
+        $middleware->alias(['role' => EnsureUserHasRole::class]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

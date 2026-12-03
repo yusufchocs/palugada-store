@@ -1,6 +1,6 @@
 <?php
 
-use App\Models\Admin;
+use App\Models\User;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
@@ -14,7 +14,7 @@ it('shows the forgot password screen to guests', function () {
 });
 
 it('emails a reset link to an admin', function () {
-    $admin = Admin::factory()->create(['email' => 'owner@palugada.test']);
+    $admin = User::factory()->owner()->create(['email' => 'owner@palugada.test']);
 
     Notification::fake();
 
@@ -51,8 +51,8 @@ it('shows the reset screen with the token and email from the link', function () 
 });
 
 it('lets an admin set a new password with a valid token', function () {
-    $admin = Admin::factory()->create(['email' => 'owner@palugada.test']);
-    $token = Password::broker('admins')->createToken($admin);
+    $admin = User::factory()->owner()->create(['email' => 'owner@palugada.test']);
+    $token = Password::broker()->createToken($admin);
 
     $this->post(route('password.update'), [
         'token' => $token,
@@ -70,8 +70,8 @@ it('lets an admin set a new password with a valid token', function () {
 });
 
 it('rejects a wrong reset token and keeps the old password', function () {
-    $admin = Admin::factory()->create(['email' => 'owner@palugada.test']);
-    Password::broker('admins')->createToken($admin);
+    $admin = User::factory()->owner()->create(['email' => 'owner@palugada.test']);
+    Password::broker()->createToken($admin);
 
     $this->post(route('password.update'), [
         'token' => 'token-palsu',
@@ -84,8 +84,8 @@ it('rejects a wrong reset token and keeps the old password', function () {
 });
 
 it('rejects a reset whose passwords do not match', function () {
-    $admin = Admin::factory()->create(['email' => 'owner@palugada.test']);
-    $token = Password::broker('admins')->createToken($admin);
+    $admin = User::factory()->owner()->create(['email' => 'owner@palugada.test']);
+    $token = Password::broker()->createToken($admin);
 
     $this->post(route('password.update'), [
         'token' => $token,

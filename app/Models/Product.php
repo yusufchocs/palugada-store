@@ -26,6 +26,7 @@ use Illuminate\Support\Str;
  * @property string $name
  * @property string $slug
  * @property string $variant
+ * @property int|null $price Selling price in whole rupiah.
  * @property string $imei
  * @property int|null $battery_health
  * @property string $icloud_status
@@ -53,6 +54,7 @@ use Illuminate\Support\Str;
     'name',
     'slug',
     'variant',
+    'price',
     'imei',
     'battery_health',
     'icloud_status',
@@ -136,6 +138,7 @@ class Product extends Model
     {
         return [
             'status' => UnitStatus::class,
+            'price' => 'integer',
             'battery_health' => 'integer',
             'qc_passed' => 'boolean',
             'warranty_days' => 'integer',
@@ -155,13 +158,21 @@ class Product extends Model
     }
 
     /**
-     * The admin who entered this unit into the catalog.
+     * The account that entered this unit into the catalog.
      *
-     * @return BelongsTo<Admin, $this>
+     * @return BelongsTo<User, $this>
      */
     public function createdByAdmin(): BelongsTo
     {
-        return $this->belongsTo(Admin::class, 'created_by_admin');
+        return $this->belongsTo(User::class, 'created_by_admin');
+    }
+
+    /**
+     * Whether a buyer can order this unit now.
+     */
+    public function isBuyable(): bool
+    {
+        return $this->status === UnitStatus::Available && ! $this->is_hidden && $this->price !== null;
     }
 
     /**
