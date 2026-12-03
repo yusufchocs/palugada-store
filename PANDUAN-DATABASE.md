@@ -53,6 +53,8 @@ Bagian database di `.env` sudah disiapkan untuk XAMPP bawaan (user `root`, tanpa
 php artisan migrate --seed
 ```
 
+Atau, tanpa perintah di atas: di phpMyAdmin pilih database `palugada_shop`, lalu **Import** file `database/palugada_shop.sql`. Hasilnya sama, yaitu semua tabel, akun pemilik, daftar merek, dan 6 produk contoh. Setelah import, jalankan `php artisan migrate` untuk berjaga-jaga.
+
 ```powershell
 php artisan storage:link
 ```
@@ -202,7 +204,8 @@ Foto produk disimpan di `storage/app/public/products/{id}/`. Bukti pembayaran di
 - **Jangan mengedit migration lama** yang sudah dibagikan. Laravel tidak akan menjalankannya lagi.
 - **Untuk waktu yang wajib diisi, pakai `dateTime()`, bukan `timestamp()`.** MariaDB bawaan XAMPP bisa menimpa kolom `timestamp` yang wajib setiap kali barisnya diubah. Tes otomatis memeriksa aturan ini.
 - **Jangan menjalankan `migrate:fresh`, `migrate:refresh`, atau `db:wipe`** pada database yang datanya ingin disimpan. Semuanya menghapus data.
-- **Jangan commit** `.env`, file `.sql`, bukti pembayaran, atau password.
+- **Jangan commit** `.env`, file `.sql` hasil export database sendiri, bukti pembayaran, atau password. Satu-satunya file `.sql` di repo adalah `database/palugada_shop.sql`, yang dibuat dari migration dan seeder sehingga tidak berisi data pribadi.
+- Setelah menambah migration atau mengubah seeder, buat ulang `database/palugada_shop.sql` dari database kosong yang baru di-`migrate --seed`, bukan dari database yang sudah dipakai.
 - `php artisan db:seed` aman dijalankan ulang: password pemilik yang sudah ada tidak diubah, dan produk contoh yang sudah ada tidak digandakan.
 - Sebelum push, jalankan `composer ci:check`. Tesnya memakai database sementara di memori, jadi database Anda tidak tersentuh.
 
