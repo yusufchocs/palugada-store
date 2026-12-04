@@ -48,7 +48,7 @@ Batas waktu dan jumlah pesanan di atas bisa diubah di `config/palugada.php`.
 | Tampilan                        | Tailwind CSS v4                                            |
 | Alamat halaman di frontend      | Laravel Wayfinder                                          |
 | Build tampilan                  | Vite (Vite+)                                               |
-| Database                        | MySQL atau MariaDB                                         |
+| Database                        | MySQL/MariaDB di laptop, PostgreSQL (Supabase) di hosting  |
 | Tes dan pemeriksaan kode        | Pest, PHPStan (Larastan), Pint                             |
 
 ## Kebutuhan
@@ -167,6 +167,7 @@ Hanya pesanan yang belum dibayar yang bisa dibatalkan. Pesanan yang buktinya sed
 | `PAYMENT_BANK_1_NAME`, `PAYMENT_BANK_1_ACCOUNT_NUMBER`, `PAYMENT_BANK_1_ACCOUNT_NAME` | Rekening tujuan transfer. Ganti angka `1` dengan `2` atau `3` untuk rekening berikutnya. Satu rekening baru tampil kalau ketiga isiannya diisi |
 | `PAYMENT_QRIS_IMAGE`                                                                  | Lokasi gambar QRIS di dalam folder `public`, misalnya `images/qris.png`                                                                        |
 | `ADMIN_EMAIL`, `ADMIN_NAME`, `ADMIN_USERNAME`                                         | Data akun pemilik yang dibuat oleh seeder                                                                                                      |
+| `PRODUCT_IMAGES_DISK`, `PAYMENT_PROOF_DISK`                                           | Tempat menyimpan foto unit dan bukti bayar. Di laptop `public` dan `local`, di hosting `supabase` dan `supabase_private`                       |
 
 Selama rekening dan QRIS belum diisi, halaman bayar menampilkan data **contoh** beserta peringatan agar tidak mengirim uang sungguhan.
 
@@ -203,6 +204,7 @@ routes/
 ├── web.php             # alamat halaman toko, akun, keranjang, pesanan, kasir
 └── admin.php           # alamat halaman pemilik (/admin/...)
 tests/                  # tes otomatis (Pest)
+Dockerfile, docker/     # resep server untuk hosting di Render (lihat HOSTING.md)
 ```
 
 Setiap fitur hampir selalu melewati tiga bagian: **route → controller → page**. Contohnya, alamat `/products` diatur di `routes/web.php`, diproses oleh `app/Http/Controllers/CatalogController.php`, lalu ditampilkan oleh `resources/js/pages/products/index.tsx`.
@@ -253,7 +255,11 @@ composer ci:check
 
 ## Menjalankan di server
 
-Website ini butuh hosting yang bisa menjalankan **PHP 8.4.1 atau lebih baru** dan database MySQL atau MariaDB. Hosting statis tidak bisa dipakai.
+Website ini butuh hosting yang bisa menjalankan **PHP 8.4.1 atau lebih baru**. Hosting statis tidak bisa dipakai.
+
+**Gratis dengan Render + Supabase:** ikuti [HOSTING.md](HOSTING.md). Render menjalankan program lewat `Dockerfile`. Supabase menyimpan database PostgreSQL, foto unit, dan bukti bayar.
+
+**Hosting PHP biasa (cPanel atau VPS) dengan MySQL atau MariaDB:**
 
 1. Arahkan document root ke folder `public/`.
 2. Di `.env`, isi `APP_ENV=production`, `APP_DEBUG=false`, dan `APP_URL` dengan alamat web Anda.
@@ -291,6 +297,7 @@ Dua perintah `db:seed` di atas hanya membuat akun pemilik dan daftar brand, tanp
 ## Catatan untuk pengembang
 
 - Ubah struktur tabel lewat **migration baru** (`php artisan make:migration nama_perubahan`). Jangan mengedit migration lama yang sudah dibagikan.
+- Migration dan query harus jalan di MySQL/MariaDB (laptop), PostgreSQL (hosting), dan SQLite (tes). Hindari SQL khusus satu database.
 - Untuk kolom waktu yang wajib diisi, pakai `dateTime()`, bukan `timestamp()`. MariaDB bisa menimpa kolom `timestamp` yang wajib setiap kali barisnya diubah. Tes `tests/Feature/MigrationColumnTest.php` memeriksa aturan ini.
 - `migrate:fresh`, `migrate:refresh`, dan `db:wipe` **menghapus semua data**. Jangan jalankan pada database yang datanya ingin disimpan.
 - Jangan commit `.env`, file `.sql` hasil export database sendiri, atau bukti pembayaran. File-file itu bisa berisi data pribadi.

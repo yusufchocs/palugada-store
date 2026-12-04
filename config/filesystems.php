@@ -62,6 +62,44 @@ return [
             'report' => false,
         ],
 
+        // Supabase Storage, dipakai saat web di-hosting (lihat HOSTING.md). File
+        // yang disimpan di server hosting gratis hilang setiap server dimulai
+        // ulang, jadi foto dan bukti bayar disimpan di Supabase.
+        //
+        // Bucket PUBLIK untuk foto unit: siapa pun boleh melihatnya.
+        'supabase' => [
+            'driver' => 's3',
+            'key' => env('SUPABASE_S3_KEY'),
+            'secret' => env('SUPABASE_S3_SECRET'),
+            'region' => env('SUPABASE_S3_REGION'),
+            'endpoint' => env('SUPABASE_S3_ENDPOINT'),
+            'use_path_style_endpoint' => true,
+            'bucket' => env('SUPABASE_PUBLIC_BUCKET', 'produk'),
+            'url' => rtrim((string) env('SUPABASE_URL'), '/').'/storage/v1/object/public/'.env('SUPABASE_PUBLIC_BUCKET', 'produk'),
+            // Checksum tambahan AWS SDK hanya dikirim kalau memang diwajibkan.
+            'request_checksum_calculation' => 'when_required',
+            'response_checksum_validation' => 'when_required',
+            // Gagal simpan langsung terlihat sebagai error, tidak diam-diam.
+            'throw' => true,
+            'report' => false,
+        ],
+
+        // Bucket PRIVAT untuk bukti bayar (memuat data rekening). Tidak punya
+        // URL publik; file hanya bisa dibuka lewat web setelah hak akses dicek.
+        'supabase_private' => [
+            'driver' => 's3',
+            'key' => env('SUPABASE_S3_KEY'),
+            'secret' => env('SUPABASE_S3_SECRET'),
+            'region' => env('SUPABASE_S3_REGION'),
+            'endpoint' => env('SUPABASE_S3_ENDPOINT'),
+            'use_path_style_endpoint' => true,
+            'bucket' => env('SUPABASE_PRIVATE_BUCKET', 'bukti-bayar'),
+            'request_checksum_calculation' => 'when_required',
+            'response_checksum_validation' => 'when_required',
+            'throw' => true,
+            'report' => false,
+        ],
+
     ],
 
     /*

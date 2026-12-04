@@ -29,7 +29,14 @@ return new class extends Migration
             $table->foreignId('verified_by_admin')->nullable()->constrained('admins')->nullOnDelete();
             $table->boolean('wa_confirmed')->default(false);
             $table->date('warranty_valid_until')->nullable();
-            $table->unsignedBigInteger('active_hold')->virtualAs("CASE WHEN payment_status IN ('PENDING', 'PAID') THEN product_id ELSE NULL END")->nullable();
+            // PostgreSQL (Supabase) tidak bisa memberi indeks unik pada kolom
+            // "virtual", jadi di sana kolom ini disimpan (stored). Tabel lama
+            // ini dihapus lagi oleh migration 2026_11_26_052507.
+            $activeHold = "CASE WHEN payment_status IN ('PENDING', 'PAID') THEN product_id ELSE NULL END";
+            $column = $table->unsignedBigInteger('active_hold')->nullable();
+            Schema::getConnection()->getDriverName() === 'pgsql'
+                ? $column->storedAs($activeHold)
+                : $column->virtualAs($activeHold);
             $table->timestamps();
 
             $table->unique('active_hold');

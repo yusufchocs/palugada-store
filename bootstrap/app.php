@@ -47,9 +47,14 @@ return Application::configure(basePath: dirname(__DIR__))
             AddLinkHeadersForPreloadedAssets::class,
         ]);
 
-        // Tunnel HTTPS yang berjalan di laptop ini meneruskan permintaan ke web.
-        // Hanya proxy dari laptop ini sendiri yang dipercaya.
-        $middleware->trustProxies(at: ['127.0.0.1', '::1']);
+        // Proxy yang dipercaya memberi tahu apakah pengunjung memakai https.
+        //  - Di laptop: hanya tunnel HTTPS yang berjalan di laptop ini sendiri.
+        //  - Di hosting (Render): semua pengunjung masuk lewat proxy milik
+        //    Render, jadi pasang TRUSTED_PROXIES=* di pengaturan Render.
+        //    Nilai ini dibaca dari environment server, bukan dari file .env.
+        $middleware->trustProxies(
+            at: getenv('TRUSTED_PROXIES') === '*' ? '*' : ['127.0.0.1', '::1'],
+        );
 
         // Belum login tapi membuka halaman yang wajib login → ke halaman login.
         $middleware->redirectGuestsTo(fn (): string => route('login'));

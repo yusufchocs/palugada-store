@@ -101,8 +101,9 @@ return [
             ],
         ],
         'qris_image' => env('PAYMENT_QRIS_IMAGE'),
-        // Private: a proof of payment shows bank details.
-        'proof_disk' => 'local',
+        // Private: a proof of payment shows bank details. On the hosting this
+        // is the private Supabase bucket ("supabase_private").
+        'proof_disk' => env('PAYMENT_PROOF_DISK', 'local'),
     ],
 
     /*
@@ -111,7 +112,8 @@ return [
     |--------------------------------------------------------------------------
     |
     | Where unit photos are stored. Each unit gets its own folder
-    | "{images_base_path}/{product_id}/"; paths are tracked in MySQL.
+    | "{images_base_path}/{product_id}/"; paths are tracked in the database.
+    | On the hosting this is the public Supabase bucket ("supabase").
     |
     */
 

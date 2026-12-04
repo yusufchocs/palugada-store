@@ -1,0 +1,23 @@
+# File yang tidak ikut masuk ke image Docker.
+.git
+.github
+node_modules
+vendor
+.env
+.env.*
+public/build
+public/hot
+public/storage
+bootstrap/cache/*.php
+storage/logs/*
+storage/pail
+storage/framework/cache/data/*
+storage/framework/sessions/*
+storage/framework/testing/*
+storage/framework/views/*
+storage/app/public/*
+storage/app/private/*
+tests
+.phpunit.cache
+database/*.sql
+database/*.sqlite
