@@ -24,7 +24,7 @@ type Filters = {
     status: string | null;
 };
 
-const cell = 'px-4 py-3';
+const cell = 'px-3 py-3';
 
 export default function ProductIndex({
     products,
@@ -108,6 +108,8 @@ export default function ProductIndex({
                 />
             ) : (
                 <div className="overflow-x-auto rounded-[18px] border border-border">
+                    {/* Only the Unit column wraps and Arsipkan/Hapus are stacked,
+                        so the whole table fits a 1366 px laptop screen. */}
                     <table className="w-full text-left text-sm whitespace-nowrap">
                         <thead className="bg-canvas text-muted">
                             <tr>
@@ -134,7 +136,7 @@ export default function ProductIndex({
                                     key={product.id}
                                     className="transition-colors hover:bg-canvas/60"
                                 >
-                                    <td className={cell}>
+                                    <td className={`${cell} whitespace-normal`}>
                                         <div className="flex items-center gap-3">
                                             <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[10px] bg-canvas">
                                                 <img
@@ -256,14 +258,16 @@ export default function ProductIndex({
                                             >
                                                 Ubah
                                             </Link>
-                                            {product.status !== 'SOLD' && (
-                                                <ArchiveUnitDialog
+                                            <div className="flex flex-col items-start gap-1">
+                                                {product.status !== 'SOLD' && (
+                                                    <ArchiveUnitDialog
+                                                        product={product}
+                                                    />
+                                                )}
+                                                <DeleteUnitDialog
                                                     product={product}
                                                 />
-                                            )}
-                                            <DeleteUnitDialog
-                                                product={product}
-                                            />
+                                            </div>
                                         </div>
                                     </td>
                                 </tr>
